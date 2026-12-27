@@ -1,0 +1,303 @@
+#![windows_subsystem = "windows"]
+
+use base64::{engine::general_purpose::STANDARD, Engine};
+mod update;
+
+use serde_json::{json, Value};
+use std::{thread, time::Duration};
+use sysinfo::{Disks, System};
+use tao::{
+    dpi::{LogicalSize, PhysicalPosition},
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoopBuilder},
+    platform::windows::{WindowBuilderExtWindows, WindowExtWindows},
+    window::WindowBuilder,
+};
+use windows::{
+    Devices::Radios::{Radio, RadioKind, RadioState},
+    Media::Control::{
+        GlobalSystemMediaTransportControlsSessionManager as Media,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
+    },
+    UI::Notifications::{KnownNotificationBindings, Management::UserNotificationListener, NotificationKinds},
+    Storage::Streams::DataReader,
+    Win32::{
+        UI::Input::KeyboardAndMouse::{keybd_event, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP},
+        Foundation::HWND,
+        Graphics::Gdi::{CreateRectRgn, SetWindowRgn},
+        UI::WindowsAndMessaging::*,
+        UI::Shell::{DefSubclassProc, SetWindowSubclass},
+        Foundation::{LPARAM, LRESULT, WPARAM},
+        System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
+    },
+};
+use wry::WebViewBuilder;
+
+const W: f64 = 600.0;
+const H: f64 = 340.0;
+
+fn artwork(stream: windows::Storage::Streams::IRandomAccessStreamReference) -> windows::core::Result<String> {
+    let s = stream.OpenReadAsync()?.get()?;
+    let size = s.Size()? as u32;
+    if size == 0 {
+        return Ok(String::new()); // empty picture: the page uses its backup
+    }
+    let kind = s.ContentType()?.to_string();
+    let kind = if kind.starts_with("image/") { kind } else { "image/png".into() };
+    let reader = DataReader::CreateDataReader(&s)?;
+    reader.LoadAsync(size)?.get()?;
+    let mut bytes = vec![0; size as usize];
+    reader.ReadBytes(&mut bytes)?;
+    Ok(format!("data:{};base64,{}", kind, STANDARD.encode(bytes)))
+}
+
+fn media(cache: &mut (String, Value), tick: u32) -> windows::core::Result<Value> {
+    let s = Media::RequestAsync()?.get()?.GetCurrentSession()?;
+    let p = s.TryGetMediaPropertiesAsync()?.get()?;
+    let t = s.GetTimelineProperties()?;
+    // Read the cover on a new song, and again now and then: some players add it late.
+    let key = format!("{}|{}", p.Title()?, p.Artist()?);
+    if key != cache.0 || tick % 6 == 0 {
+        cache.1 = match p.Thumbnail().and_then(artwork) {
+            Ok(src) => json!({ "src": src }),
+            Err(e) => json!({ "err": format!("{:?} {}", e.code(), e.message()) }),
+        };
+        cache.0 = key;
+    }
+    Ok(json!({
+        "art": cache.1["src"],
+        "artError": cache.1["err"],
+        "pos": t.Position()?.Duration / 10_000_000,
+        "len": t.EndTime()?.Duration / 10_000_000,
+        "title": p.Title()?.to_string(),
+        "artist": p.Artist()?.to_string(),
+        "playing": s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing
+    }))
+}
+
+fn notifications() -> windows::core::Result<Vec<Value>> {
+    let l = UserNotificationListener::Current()?;
+    let list = l.GetNotificationsAsync(NotificationKinds::Toast)?.get()?;
+    let mut out = Vec::new();
+    for n in list {
+        let read = || -> windows::core::Result<Value> {
+            let app = n.AppInfo()?.DisplayInfo()?.DisplayName()?.to_string();
+            let binding = n.Notification()?.Visual()?.GetBinding(&KnownNotificationBindings::ToastGeneric()?)?;
+            let mut text = Vec::new();
+            for t in binding.GetTextElements()? {
+                text.push(t.Text()?.to_string());
+            }
+            Ok(json!({ "id": n.Id()?, "app": app, "text": text.join(" – ") }))
+        };
+        if let Ok(v) = read() {
+            out.push(v);
+        }
+    }
+    out.reverse();
+    Ok(out)
+}
+
+fn radios(toggle: Option<RadioKind>) -> windows::core::Result<Value> {
+    let mut out = json!({});
+    for r in Radio::GetRadiosAsync()?.get()? {
+        let kind = r.Kind()?;
+        let mut on = r.State()? == RadioState::On;
+        if toggle == Some(kind) {
+            Radio::RequestAccessAsync()?.get()?;
+            r.SetStateAsync(if on { RadioState::Off } else { RadioState::On })?.get()?;
+            on = !on;
+        }
+        if kind == RadioKind::WiFi { out["wifi"] = json!(on); }
+        if kind == RadioKind::Bluetooth { out["bt"] = json!(on); }
+    }
+    Ok(out)
+}
+
+fn action(cmd: &str) -> windows::core::Result<()> {
+    match cmd {
+        "wifi" => { radios(Some(RadioKind::WiFi))?; }
+        "bt" => { radios(Some(RadioKind::Bluetooth))?; }
+        "play" | "next" | "prev" => {
+            let s = Media::RequestAsync()?.get()?.GetCurrentSession()?;
+            match cmd {
+                "play" => s.TryTogglePlayPauseAsync()?.get()?,
+                "next" => s.TrySkipNextAsync()?.get()?,
+                _ => s.TrySkipPreviousAsync()?.get()?,
+            };
+        }
+        "volup" | "voldown" | "mute" => {
+            // Same as pressing the keyboard's volume keys.
+            let key = match cmd { "volup" => 0xAF, "voldown" => 0xAE, _ => 0xAD };
+            unsafe {
+                keybd_event(key, 0, KEYBD_EVENT_FLAGS(0), 0);
+                keybd_event(key, 0, KEYEVENTF_KEYUP, 0);
+            }
+        }
+        "display" | "sound" | "nightlight" | "batterysaver" | "network" => {
+            let _ = std::process::Command::new("explorer").arg(format!("ms-settings:{cmd}")).spawn();
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+// Windows may still try to draw a title bar, so refuse every message that would create one.
+unsafe extern "system" fn no_frame(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+    match msg {
+        WM_NCCALCSIZE if w.0 != 0 => return LRESULT(0), // the page fills the whole window
+        WM_NCPAINT => return LRESULT(0),
+        WM_NCACTIVATE => return LRESULT(1),
+        WM_STYLECHANGING if w.0 as i32 == GWL_STYLE.0 => {
+            let style = &mut *(l.0 as *mut STYLESTRUCT);
+            style.styleNew &= !(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0;
+            style.styleNew |= WS_POPUP.0;
+        }
+        _ => {}
+    }
+    DefSubclassProc(hwnd, msg, w, l)
+}
+
+fn main() {
+    let event_loop = EventLoopBuilder::<String>::with_user_event().build();
+    let window = WindowBuilder::new()
+        .with_title("Notch")
+        .with_inner_size(LogicalSize::new(W, H))
+        .with_decorations(false)
+        .with_transparent(true)
+        .with_always_on_top(true)
+        .with_resizable(false)
+        .with_skip_taskbar(true)
+        .with_undecorated_shadow(false)
+        .build(&event_loop)
+        .expect("window");
+
+    let scale = window.scale_factor();
+    if let Some(m) = window.primary_monitor() {
+        let x = m.position().x + (m.size().width as i32 - (W * scale) as i32) / 2;
+        window.set_outer_position(PhysicalPosition::new(x, m.position().y));
+    }
+
+    // Clip the window to the notch so the rest of the desktop stays clickable.
+    let hwnd = HWND(window.hwnd() as _);
+    let clip = move |w: f64, h: f64| unsafe {
+        let px = |v: f64| (v * scale) as i32;
+        SetWindowRgn(hwnd, CreateRectRgn(px((W - w) / 2.0), 0, px((W + w) / 2.0), px(h)), true);
+    };
+    clip(260.0, 58.0);
+
+    // A bare popup: no frame or title bar, hidden from Alt+Tab, never takes focus, always on top.
+    let pin = move || unsafe {
+        let style = (WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS).0 as isize;
+        let mut flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        if GetWindowLongPtrW(hwnd, GWL_STYLE) != style {
+            SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            let ex = (ex | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) & !WS_EX_APPWINDOW.0;
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
+            flags |= SWP_FRAMECHANGED;
+        }
+        let _ = SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+    };
+    unsafe {
+        let _ = SetWindowSubclass(hwnd, Some(no_frame), 1, 0);
+    }
+    pin();
+
+    let ipc = event_loop.create_proxy();
+    let webview = WebViewBuilder::new(&window)
+        .with_transparent(true)
+        .with_html(include_str!("ui.html"))
+        .with_ipc_handler(move |req| {
+            let _ = ipc.send_event(req.body().clone());
+        })
+        .build()
+        .expect("webview (is WebView2 installed?)");
+
+    let data = event_loop.create_proxy();
+    thread::spawn(move || {
+        let access = UserNotificationListener::Current()
+            .and_then(|l| l.RequestAccessAsync()?.get());
+        let _ = access;
+        let mut sys = System::new();
+        loop {
+            sys.refresh_cpu_usage();
+            sys.refresh_memory();
+            let disks: Vec<Value> = Disks::new_with_refreshed_list().iter().map(|d| json!({
+                "name": d.mount_point().to_string_lossy(),
+                "used": d.total_space() - d.available_space(),
+                "total": d.total_space()
+            })).collect();
+            let mut p = SYSTEM_POWER_STATUS::default();
+            let ok = unsafe { GetSystemPowerStatus(&mut p) }.is_ok();
+            let state = json!({
+                "cpu": sys.global_cpu_usage(),
+                "mem": [sys.used_memory(), sys.total_memory()],
+                "disks": disks,
+                "battery": if ok && p.BatteryLifePercent <= 100 { json!(p.BatteryLifePercent) } else { Value::Null },
+                "charging": ok && p.ACLineStatus == 1,
+                "notes": notifications().ok(),
+                "radios": radios(None).ok()
+            });
+            if data.send_event(format!("data:{state}")).is_err() {
+                break;
+            }
+            thread::sleep(Duration::from_secs(1));
+        }
+    });
+
+    // The player has its own quick loop, so slow system checks never delay it.
+    let player = event_loop.create_proxy();
+    thread::spawn(move || {
+        let mut cache = (String::new(), Value::Null);
+        for tick in 0u32.. {
+            let now = media(&mut cache, tick).unwrap_or(Value::Null);
+            if player.send_event(format!("media:{now}")).is_err() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(400));
+        }
+    });
+
+    // Look for a new version at start, then every hour.
+    let checker = event_loop.create_proxy();
+    thread::spawn(move || loop {
+        if let Some(version) = update::check() {
+            let _ = checker.send_event(format!("data:{}", json!({ "update": version })));
+        }
+        thread::sleep(Duration::from_secs(3600));
+    });
+    let updater = event_loop.create_proxy();
+
+    event_loop.run(move |event, _, flow| {
+        *flow = ControlFlow::Wait;
+        match event {
+            Event::UserEvent(msg) => {
+                if let Some(json) = msg.strip_prefix("data:") {
+                    pin(); // once a second, in case another app moved above
+                    let _ = webview.evaluate_script(&format!("update({json})"));
+                } else if let Some(json) = msg.strip_prefix("media:") {
+                    let _ = webview.evaluate_script(&format!("onMedia({json})"));
+                } else if let Some(size) = msg.strip_prefix("clip:") {
+                    let v: Vec<f64> = size.split(',').filter_map(|n| n.parse().ok()).collect();
+                    if v.len() == 2 { clip(v[0], v[1]); }
+                } else if msg == "update" {
+                    let done = updater.clone();
+                    thread::spawn(move || {
+                        let next = match update::install() {
+                            Ok(()) => "quit".to_string(),
+                            Err(e) => format!("data:{}", json!({ "updateError": e.to_string() })),
+                        };
+                        let _ = done.send_event(next);
+                    });
+                } else if msg == "quit" {
+                    *flow = ControlFlow::Exit;
+                } else {
+                    thread::spawn(move || { let _ = action(&msg); });
+                }
+            }
+            // Alt+F4 sends CloseRequested; ignoring it keeps the notch open.
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {}
+            _ => {}
+        }
+    });
+}
