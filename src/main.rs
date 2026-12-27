@@ -292,6 +292,17 @@ fn main() {
                 } else if let Some(size) = msg.strip_prefix("clip:") {
                     let v: Vec<f64> = size.split(',').filter_map(|n| n.parse().ok()).collect();
                     if v.len() == 2 { clip(v[0], v[1]); }
+                } else if let Some(cmd) = msg.strip_prefix("theme:") {
+                    let dir = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("Notch");
+                    if let Some(theme) = cmd.strip_prefix("save:") {
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(dir.join("theme.json"), theme);
+                    } else if let Some(theme) = std::fs::read(dir.join("theme.json"))
+                        .ok()
+                        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                    {
+                        let _ = webview.evaluate_script(&format!("loadTheme({theme})"));
+                    }
                 } else if let Some(cmd) = msg.strip_prefix("shelf:") {
                     let files = shelf::handle(cmd);
                     let _ = webview.evaluate_script(&format!("update({})", json!({ "shelf": files })));
