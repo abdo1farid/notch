@@ -270,13 +270,13 @@ fn main() {
         }
     });
 
-    // Look for a new version at start, then every hour.
+    // Look for a new version at start, then every 2 minutes (GitHub allows 60 checks an hour).
     let checker = event_loop.create_proxy();
     thread::spawn(move || loop {
         if let Some(version) = update::check() {
             let _ = checker.send_event(format!("data:{}", json!({ "update": version })));
         }
-        thread::sleep(Duration::from_secs(3600));
+        thread::sleep(Duration::from_secs(120));
     });
     let updater = event_loop.create_proxy();
 
