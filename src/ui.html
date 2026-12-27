@@ -24,9 +24,9 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .open #full{opacity:1;filter:none;transform:none;transition-delay:.1s}
 button{border:0;color:inherit;font:inherit;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.3,2,.4,1),background .2s}
 button:active{transform:scale(.88)}
-nav{position:relative;display:grid;grid-template-columns:repeat(7,1fr);border-radius:22px;padding:4px;background:#0003}
+nav{position:relative;display:grid;grid-template-columns:repeat(8,1fr);border-radius:22px;padding:4px;background:#0003}
 nav button{height:34px;z-index:1;opacity:.6}nav button.on{opacity:1}
-#lens{position:absolute;left:4px;top:4px;height:34px;width:calc((100% - 8px)/7);border-radius:18px;transition:transform .45s cubic-bezier(.3,1.4,.4,1)}
+#lens{position:absolute;left:4px;top:4px;height:34px;width:calc((100% - 8px)/8);border-radius:18px;transition:transform .45s cubic-bezier(.3,1.4,.4,1)}
 main{height:200px;margin-top:12px;overflow:auto;text-align:center}
 main::-webkit-scrollbar{width:0}
 main.swap{animation:in .35s ease-out}
@@ -57,6 +57,10 @@ main.swap{animation:in .35s ease-out}
 .bar i{display:block;height:100%;background:#fff;transition:width 1s linear}
 .mini{width:24px;height:24px;border-radius:7px;object-fit:cover}
 .chip.on{background:#0a84ff}
+.file{gap:6px;padding:6px 8px 6px 14px}
+.file .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file button{width:30px;height:30px;border-radius:50%;background:#ffffff14}
+.drop{border:1.5px dashed #ffffff55;border-radius:20px;padding:12px;margin-bottom:8px}
 .line{display:flex;justify-content:space-between;align-items:center}
 </style>
 <div id="n">
@@ -84,6 +88,10 @@ const P={
  batterysaver:'M5 19C4 9 11 4 20 4c0 10-6 16-15 15zM5 19l8-8',
  quit:'M12 3v9M7 6a8 8 0 1 0 10 0',
  play:'M8 5l11 7-11 7z',pause:'M8 5v14M16 5v14',next:'M5 5l10 7-10 7zM19 5v14',prev:'M19 5L9 12l10 7zM5 5v14',
+ Files:'M3 13l3-8h12l3 8v6H3zM3 13h5l2 3h4l2-3h5',
+ copy:'M9 9h11v11H9zM5 15H4V4h11v1',
+ folder:'M3 6h6l2 3h10v10H3z',
+ x:'M6 6l12 12M18 6L6 18',
  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',bolt:'M13 2L4 14h7l-1 8 9-12h-7z'
 };
 const icon=k=>`<svg viewBox="0 0 24 24"><path d="${P[k]}"/></svg>`;
@@ -112,6 +120,12 @@ function findCover(m){
   tag.src=`https://itunes.apple.com/search?media=music&entity=song&limit=1&callback=${fn}&term=${encodeURIComponent(m.artist+' '+m.title)}`;
   document.head.append(tag);
   return null;
+}
+// files dragged over the notch open it on the shelf
+function dragging(on){
+  clearTimeout(leave);
+  if(on){tab='Files';n.classList.add('open');size();render()}
+  else leave=setTimeout(()=>{n.classList.remove('open');size()},600);
 }
 function onMedia(m){
   // if the picture Windows gave can't be displayed, fall back to the web cover
@@ -148,6 +162,9 @@ const tabs={
   const gb=b=>(b/2**30).toFixed(0);
   return `<div class="cards" style="overflow:auto">${g('Processor',d.cpu,'in use','#64d2ff')}${g('Memory',d.mem[0]/d.mem[1]*100,`${gb(d.mem[0])} of ${gb(d.mem[1])} GB`,'#bf5af2')}${d.disks.map(k=>g('Disk '+k.name,k.used/k.total*100,`${gb(k.used)} of ${gb(k.total)} GB`,'#30d158')).join('')}</div>`},
  Alerts:()=>!d.notes?'<div class="row dim">Allow notification access in Windows Settings, under Privacy & security.</div>':d.notes.map(x=>`<div class="note glass">${icon('Alerts')}<div><b>${esc(x.app)}</b><div class="dim">${esc(x.text)}</div></div></div>`).join('')||'<div class="row dim">No notifications</div>',
+ Files:()=>{const list=d.shelf||[];
+  const b=(c,i,k,label)=>`<button data-cmd="shelf:${c}:${i}" title="${label}" aria-label="${label}">${icon(k)}</button>`;
+  return `<div class="drop dim">Drop files here to keep them handy</div>`+list.map((f,i)=>`<div class="note glass file"><span class="name" style="opacity:${f.missing?.4:1}">${esc(f.name)}${f.missing?' (moved or deleted)':''}</span>${b('open',i,'play','Open')}${b('show',i,'folder','Show in folder')}${b('copy',i,'copy','Copy file')}${b('del',i,'x','Remove')}</div>`).join('')+(list.length?'<button class="chip glass" data-cmd="shelf:clear">Clear all</button>':'')},
  Controls:()=>{const t=(c,l,on)=>`<button class="tile ${on?'on':''}" data-cmd="${c}"><span class="round glass chip" style="justify-content:center">${icon(c)}</span>${l}</button>`;
   return `${d.update?`<div class="row"><button class="chip glass on" data-cmd="update">Update to ${esc(d.update)}</button></div>`:''}${d.updateError?`<div class="dim">Update failed: ${esc(d.updateError)}</div>`:''}<div class="row">${t('wifi','Wi-Fi',d.radios?.wifi)}${t('bt','Bluetooth',d.radios?.bt)}${t('network','Network')}${t('sound','Sound')}</div><div class="row">${t('display','Display')}${t('nightlight','Night light')}${t('batterysaver','Battery saver')}${t('quit','Quit notch')}</div>`}
 };
@@ -195,6 +212,7 @@ function update(state){
   render();size();
 }
 render();size();
+send('shelf:list');
 // the timer keeps its own clock, so it runs even between system updates
 setInterval(()=>{
   if(total&&!paused&&!left()){total=ends=0;notify({app:'Timer',text:'Time is up'})}

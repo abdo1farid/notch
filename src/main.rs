@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 use base64::{engine::general_purpose::STANDARD, Engine};
+mod shelf;
 mod update;
 
 use serde_json::{json, Value};
@@ -31,7 +32,7 @@ use windows::{
         System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
     },
 };
-use wry::WebViewBuilder;
+use wry::{DragDropEvent, WebViewBuilder};
 
 const W: f64 = 600.0;
 const H: f64 = 340.0;
@@ -204,7 +205,18 @@ fn main() {
     pin();
 
     let ipc = event_loop.create_proxy();
+    let drops = event_loop.create_proxy();
     let webview = WebViewBuilder::new(&window)
+        .with_drag_drop_handler(move |event| {
+            let message = match event {
+                DragDropEvent::Enter { .. } => "drag:true".to_string(),
+                DragDropEvent::Leave => "drag:false".to_string(),
+                DragDropEvent::Drop { paths, .. } => format!("shelf:add:{}", json!(paths)),
+                _ => return true,
+            };
+            let _ = drops.send_event(message);
+            true // don't let the page navigate to the dropped file
+        })
         .with_transparent(true)
         .with_html(include_str!("ui.html"))
         .with_ipc_handler(move |req| {
@@ -280,6 +292,11 @@ fn main() {
                 } else if let Some(size) = msg.strip_prefix("clip:") {
                     let v: Vec<f64> = size.split(',').filter_map(|n| n.parse().ok()).collect();
                     if v.len() == 2 { clip(v[0], v[1]); }
+                } else if let Some(cmd) = msg.strip_prefix("shelf:") {
+                    let files = shelf::handle(cmd);
+                    let _ = webview.evaluate_script(&format!("update({})", json!({ "shelf": files })));
+                } else if let Some(on) = msg.strip_prefix("drag:") {
+                    let _ = webview.evaluate_script(&format!("dragging({})", on == "true"));
                 } else if msg == "update" {
                     let done = updater.clone();
                     thread::spawn(move || {
