@@ -159,6 +159,19 @@ unsafe extern "system" fn no_frame(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM, _
     DefSubclassProc(hwnd, msg, w, l)
 }
 
+// The notch never takes focus, except while you type in it.
+fn typing(hwnd: HWND, on: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let ex = if on { ex & !WS_EX_NOACTIVATE.0 } else { ex | WS_EX_NOACTIVATE.0 };
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
+        if on {
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+}
+
 fn main() {
     let event_loop = EventLoopBuilder::<String>::with_user_event().build();
     let window = WindowBuilder::new()
@@ -272,13 +285,13 @@ fn main() {
         }
     });
 
-    // Look for a new version at start, then every 2 minutes (GitHub allows 60 checks an hour).
+    // Look for a new version at start, then every minute while running.
     let checker = event_loop.create_proxy();
     thread::spawn(move || loop {
         if let Some(version) = update::check() {
             let _ = checker.send_event(format!("data:{}", json!({ "update": version })));
         }
-        thread::sleep(Duration::from_secs(120));
+        thread::sleep(Duration::from_secs(60));
     });
     let updater = event_loop.create_proxy();
 
@@ -302,16 +315,19 @@ fn main() {
                 } else if let Some(size) = msg.strip_prefix("clip:") {
                     let v: Vec<f64> = size.split(',').filter_map(|n| n.parse().ok()).collect();
                     if v.len() == 2 { clip(v[0], v[1]); }
-                } else if let Some(cmd) = msg.strip_prefix("theme:") {
+                } else if let Some((kind, cmd)) = msg.split_once(':').filter(|(k, _)| matches!(*k, "theme" | "todo")) {
                     let dir = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("Notch");
-                    if let Some(theme) = cmd.strip_prefix("save:") {
+                    let file = dir.join(format!("{kind}.json"));
+                    if let Some(saved) = cmd.strip_prefix("save:") {
                         let _ = std::fs::create_dir_all(&dir);
-                        let _ = std::fs::write(dir.join("theme.json"), theme);
-                    } else if let Some(theme) = std::fs::read(dir.join("theme.json"))
-                        .ok()
-                        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                    {
-                        let _ = webview.evaluate_script(&format!("loadTheme({theme})"));
+                        let _ = std::fs::write(file, saved);
+                    } else if let Some(saved) = std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
+                        let _ = webview.evaluate_script(&format!("load_{kind}({saved})"));
+                    }
+                } else if let Some(on) = msg.strip_prefix("focus:") {
+                    typing(hwnd, on == "true");
+                    if on == "true" {
+                        let _ = webview.focus();
                     }
                 } else if let Some(cmd) = msg.strip_prefix("shelf:") {
                     let files = shelf::handle(cmd);
