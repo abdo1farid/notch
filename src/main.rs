@@ -33,7 +33,7 @@ use windows::{
         System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
     },
 };
-use wry::{DragDropEvent, WebViewBuilder};
+use wry::{DragDropEvent, WebViewBuilder, WebViewBuilderExtWindows};
 
 const W: f64 = 600.0;
 const H: f64 = 340.0;
@@ -135,6 +135,17 @@ fn action(cmd: &str) -> windows::core::Result<()> {
                 keybd_event(key, 0, KEYEVENTF_KEYUP, 0);
             }
         }
+        "shot" => {
+            let _ = std::process::Command::new("explorer").arg("ms-screenclip:").spawn();
+        }
+        "lock" => {
+            let _ = std::process::Command::new("rundll32").arg("user32.dll,LockWorkStation").spawn();
+        }
+        "tasks" => {
+            // "start" lets Task Manager elevate itself if it needs to
+            use std::os::windows::process::CommandExt;
+            let _ = std::process::Command::new("cmd").args(["/c", "start", "", "taskmgr"]).creation_flags(0x0800_0000).spawn();
+        }
         "display" | "sound" | "nightlight" | "batterysaver" | "network" => {
             let _ = std::process::Command::new("explorer").arg(format!("ms-settings:{cmd}")).spawn();
         }
@@ -222,6 +233,8 @@ fn main() {
     let ipc = event_loop.create_proxy();
     let drops = event_loop.create_proxy();
     let webview = WebViewBuilder::new(&window)
+        // trim WebView2: one page process, GPU work in the same process, no unused services
+        .with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --in-process-gpu --renderer-process-limit=1 --disable-extensions --disable-background-networking --js-flags=--max-old-space-size=64")
         .with_drag_drop_handler(move |event| {
             let message = match event {
                 DragDropEvent::Enter { .. } => "drag:true".to_string(),
@@ -276,10 +289,15 @@ fn main() {
     let player = event_loop.create_proxy();
     thread::spawn(move || {
         let mut cache = (String::new(), Value::Null);
+        let mut last = String::new();
         for tick in 0u32.. {
-            let now = media(&mut cache, tick).unwrap_or(Value::Null);
-            if player.send_event(format!("media:{now}")).is_err() {
-                break;
+            let now = media(&mut cache, tick).unwrap_or(Value::Null).to_string();
+            // only send changes (the cover is large), plus a refresh every few seconds
+            if now != last || tick % 12 == 0 {
+                if player.send_event(format!("media:{now}")).is_err() {
+                    break;
+                }
+                last = now;
             }
             thread::sleep(Duration::from_millis(400));
         }
@@ -336,6 +354,13 @@ fn main() {
                     let _ = webview.evaluate_script(&format!("dragging({})", on == "true"));
                 } else if msg == "tick" {
                     fullscreen::update(hwnd, scale, &mut revealed);
+                } else if let Some(on) = msg.strip_prefix("awake:") {
+                    // must run on a thread that stays alive, so it lives here
+                    use windows::Win32::System::Power::*;
+                    let extra = if on == "true" { ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED } else { EXECUTION_STATE(0) };
+                    unsafe {
+                        SetThreadExecutionState(ES_CONTINUOUS | extra);
+                    }
                 } else if msg == "update" {
                     let done = updater.clone();
                     thread::spawn(move || {
