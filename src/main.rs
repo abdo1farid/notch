@@ -3,6 +3,8 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod fullscreen;
 mod shelf;
+mod system;
+mod welcome;
 mod update;
 
 use serde_json::{json, Value};
@@ -36,7 +38,7 @@ use windows::{
 use wry::{DragDropEvent, WebViewBuilder, WebViewBuilderExtWindows};
 
 const W: f64 = 600.0;
-const H: f64 = 340.0;
+const H: f64 = 430.0;
 
 fn artwork(stream: windows::Storage::Streams::IRandomAccessStreamReference) -> windows::core::Result<String> {
     let s = stream.OpenReadAsync()?.get()?;
@@ -71,6 +73,8 @@ fn media(cache: &mut (String, Value), tick: u32) -> windows::core::Result<Value>
         "artError": cache.1["err"],
         "pos": t.Position()?.Duration / 10_000_000,
         "len": t.EndTime()?.Duration / 10_000_000,
+        "album": p.AlbumTitle()?.to_string(),
+        "app": s.SourceAppUserModelId()?.to_string(),
         "title": p.Title()?.to_string(),
         "artist": p.Artist()?.to_string(),
         "playing": s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing
@@ -116,7 +120,24 @@ fn radios(toggle: Option<RadioKind>) -> windows::core::Result<Value> {
 }
 
 fn action(cmd: &str) -> windows::core::Result<()> {
+    if let Some(value) = cmd.strip_prefix("vol:") {
+        system::set_volume(value.parse().unwrap_or(50));
+    }
+    if let Some(value) = cmd.strip_prefix("bright:") {
+        system::set_brightness(value.parse().unwrap_or(50));
+    }
+    if let Some(value) = cmd.strip_prefix("seek:") {
+        let ticks = value.parse::<i64>().unwrap_or(0) * 10_000_000;
+        Media::RequestAsync()?.get()?.GetCurrentSession()?.TryChangePlaybackPositionAsync(ticks)?.get()?;
+    }
     match cmd {
+        "dark" => system::toggle_dark(),
+        "focusmode" => {
+            let _ = std::process::Command::new("explorer").arg("ms-settings:quiethours").spawn();
+        }
+        "cast" => {
+            let _ = std::process::Command::new("explorer").arg("ms-settings-connectabledevices:devicediscovery").spawn();
+        }
         "wifi" => { radios(Some(RadioKind::WiFi))?; }
         "bt" => { radios(Some(RadioKind::Bluetooth))?; }
         "play" | "next" | "prev" => {
@@ -146,7 +167,7 @@ fn action(cmd: &str) -> windows::core::Result<()> {
             use std::os::windows::process::CommandExt;
             let _ = std::process::Command::new("cmd").args(["/c", "start", "", "taskmgr"]).creation_flags(0x0800_0000).spawn();
         }
-        "display" | "sound" | "nightlight" | "batterysaver" | "network" => {
+        "display" | "sound" | "nightlight" | "batterysaver" | "network" | "bluetooth" | "powersleep" => {
             let _ = std::process::Command::new("explorer").arg(format!("ms-settings:{cmd}")).spawn();
         }
         _ => {}
@@ -182,6 +203,8 @@ fn typing(hwnd: HWND, on: bool) {
         }
     }
 }
+
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --in-process-gpu --renderer-process-limit=1 --disable-extensions --disable-background-networking --js-flags=--max-old-space-size=64";
 
 fn main() {
     let event_loop = EventLoopBuilder::<String>::with_user_event().build();
@@ -234,7 +257,7 @@ fn main() {
     let drops = event_loop.create_proxy();
     let webview = WebViewBuilder::new(&window)
         // trim WebView2: one page process, GPU work in the same process, no unused services
-        .with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --in-process-gpu --renderer-process-limit=1 --disable-extensions --disable-background-networking --js-flags=--max-old-space-size=64")
+        .with_additional_browser_args(BROWSER_ARGS)
         .with_drag_drop_handler(move |event| {
             let message = match event {
                 DragDropEvent::Enter { .. } => "drag:true".to_string(),
@@ -276,7 +299,9 @@ fn main() {
                 "battery": if ok && p.BatteryLifePercent <= 100 { json!(p.BatteryLifePercent) } else { Value::Null },
                 "charging": ok && p.ACLineStatus == 1,
                 "notes": notifications().ok(),
-                "radios": radios(None).ok()
+                "radios": radios(None).ok(),
+                "vol": system::volume(),
+                "net": system::network()
             });
             if data.send_event(format!("data:{state}")).is_err() {
                 break;
@@ -321,7 +346,19 @@ fn main() {
     });
     let mut revealed = false;
 
-    event_loop.run(move |event, _, flow| {
+    // Read these once: asking every second would be slow.
+    let once = event_loop.create_proxy();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(2));
+        let state = json!({ "bright": system::brightness(), "dark": system::is_dark() });
+        let _ = once.send_event(format!("data:{state}"));
+    });
+
+    let popups = event_loop.create_proxy();
+    let mut popup: Option<(wry::WebView, tao::window::Window)> = None;
+    let mut settings: Option<(wry::WebView, tao::window::Window)> = None;
+
+    event_loop.run(move |event, target, flow| {
         *flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(msg) => {
@@ -333,12 +370,16 @@ fn main() {
                 } else if let Some(size) = msg.strip_prefix("clip:") {
                     let v: Vec<f64> = size.split(',').filter_map(|n| n.parse().ok()).collect();
                     if v.len() == 2 { clip(v[0], v[1]); }
-                } else if let Some((kind, cmd)) = msg.split_once(':').filter(|(k, _)| matches!(*k, "theme" | "todo")) {
+                } else if let Some((kind, cmd)) = msg.split_once(':').filter(|(k, _)| matches!(*k, "theme" | "todo" | "remind")) {
                     let dir = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("Notch");
                     let file = dir.join(format!("{kind}.json"));
                     if let Some(saved) = cmd.strip_prefix("save:") {
                         let _ = std::fs::create_dir_all(&dir);
                         let _ = std::fs::write(file, saved);
+                        // a theme picked in Settings shows on the notch right away
+                        if kind == "theme" && serde_json::from_str::<Value>(saved).is_ok() {
+                            let _ = webview.evaluate_script(&format!("load_theme({saved})"));
+                        }
                     } else if let Some(saved) = std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
                         let _ = webview.evaluate_script(&format!("load_{kind}({saved})"));
                     }
@@ -361,6 +402,24 @@ fn main() {
                     unsafe {
                         SetThreadExecutionState(ES_CONTINUOUS | extra);
                     }
+                } else if msg == "settings:open" {
+                    match &settings {
+                        Some((_, w)) => w.set_focus(),
+                        None => settings = welcome::settings(target, popups.clone(), BROWSER_ARGS),
+                    }
+                } else if msg == "link:github" {
+                    let _ = std::process::Command::new("explorer").arg("https://github.com/abdo1farid/notch").spawn();
+                } else if msg == "welcome:check" {
+                    if welcome::unread() {
+                        let _ = webview.evaluate_script(&format!("welcome({})", json!(welcome::VERSION)));
+                    }
+                } else if msg == "welcome:read" {
+                    popup = welcome::popup(target, popups.clone(), BROWSER_ARGS);
+                    if popup.is_some() {
+                        welcome::mark_read();
+                    }
+                } else if msg == "popup:close" {
+                    popup = None;
                 } else if msg == "update" {
                     let done = updater.clone();
                     thread::spawn(move || {
@@ -377,7 +436,15 @@ fn main() {
                 }
             }
             // Alt+F4 sends CloseRequested; ignoring it keeps the notch open.
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {}
+            Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } => {
+                // Alt+F4 may close the notes, never the notch
+                if popup.as_ref().is_some_and(|(_, w)| w.id() == window_id) {
+                    popup = None;
+                }
+                if settings.as_ref().is_some_and(|(_, w)| w.id() == window_id) {
+                    settings = None;
+                }
+            }
             _ => {}
         }
     });

@@ -67,18 +67,7 @@ main.swap{animation:in .35s ease-out}
 .chip.on{background:var(--accent,#0a84ff)}
 #wall{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center;pointer-events:none;display:none}
 #wall.blur{inset:-30px;filter:blur(14px)}
-#theme{height:200px;margin-top:12px;overflow:auto;display:none}
-#theme::-webkit-scrollbar{width:0}
 .swatch{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff80}
-.themes{display:grid;grid-template-columns:repeat(5,1fr);gap:3px 6px}
-.themes button{flex-direction:column;gap:3px;font-size:11px;border-radius:14px;padding:3px}
-.themes i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff60}
-.themes .on{background:#ffffff20}.themes .on i{box-shadow:0 0 0 2px #fff}
-#theme label{display:flex;align-items:center;gap:14px;margin-top:6px;font-size:12px;white-space:nowrap}
-#hue{flex:1;appearance:none;height:10px;border-radius:9px;background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
-#hue::-webkit-slider-thumb{appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008}
-#theme .row{margin-top:6px}#theme label{min-height:22px}
-#blurry{flex:1;accent-color:var(--accent,#0a84ff)}
 .file{gap:6px;padding:6px 8px 6px 14px}
 .file .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .file button{width:30px;height:30px;border-radius:50%;background:#ffffff14}
@@ -95,6 +84,52 @@ main.swap{animation:in .35s ease-out}
  opacity:0;pointer-events:none;transform:translate(-50%,-22px) scale(.6);transition:transform .45s cubic-bezier(.3,1.5,.4,1),opacity .25s}
 #bubble.show{opacity:1;pointer-events:auto;transform:translate(-50%,0) scale(1)}
 #bubble div{min-width:0;white-space:nowrap}#bubble b,#bubble span{display:block;overflow:hidden;text-overflow:ellipsis}
+#n.open.tall{height:400px}.tall main{height:280px}#n.open.tall.dimless{height:364px}.tall.dimless main{height:244px}
+.qcs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qc{display:flex;align-items:center;gap:10px;height:52px;padding:0 10px;border-radius:18px;background:#ffffff12;box-shadow:inset 0 1px 0 #ffffff30;text-align:left}
+.qc.on{background:#6f93e040}.qc>svg{opacity:.5;width:14px}
+.qc .dot{width:34px;height:34px;border-radius:50%;background:#ffffff1c;flex:none}.qc.on .dot{background:#7096e0}
+.qc .txt{flex:1;min-width:0;display:block;text-align:left;line-height:1.25}
+.qc .txt b,.qc .txt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qc .txt span{font-size:11px;opacity:.65}
+.sl{position:relative;display:block;margin-top:8px}.sl svg{position:absolute;left:10px;top:5px;pointer-events:none}
+.sl input{display:block;width:100%;height:28px;appearance:none;border-radius:14px;background:linear-gradient(90deg,#7096e0 var(--v),#ffffff1a var(--v))}
+.sl input::-webkit-slider-thumb{appearance:none;width:8px;height:28px}
+.qts{display:grid;grid-template-columns:repeat(8,56px);justify-content:space-between;margin-top:8px}
+.qt svg{width:15px;height:15px}.qts+.row{margin-top:6px}.qts+.row .chip{padding:4px 14px;font-size:11px}
+.qt{flex-direction:column;gap:4px;height:52px;padding:0;border-radius:14px;font-size:9.5px;white-space:nowrap;background:#ffffff12;box-shadow:inset 0 1px 0 #ffffff25}
+.qt.on{background:#7096e0}
+.qtop{display:flex;gap:8px}
+.qtop .qcs{flex:1;min-width:0;gap:6px}.qtop .qc{gap:7px;padding:0 7px}.qtop .qc .dot{width:30px;height:30px}
+.qleft{flex:1;min-width:0}.qtop .qts{grid-template-columns:repeat(2,58px);grid-auto-rows:44px;gap:6px;margin:0;align-content:start}.qtop .qts{grid-auto-rows:1fr;align-content:stretch}.qtop .qt{height:auto}.qbottom{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}.qbottom .qt{height:42px}
+.qtop .qt{font-size:9px;white-space:normal;line-height:1.05}
+#remind{height:200px;margin-top:12px;display:none;overflow:auto;text-align:center}#remind::-webkit-scrollbar{width:0}
+#remind .row{margin-top:8px;gap:8px}#remind .chip{padding:5px 11px;font-size:12px}
+.field{border:0;outline:0;color:#fff;font:inherit;color-scheme:dark;padding:7px 14px;border-radius:18px;background:#ffffff18;box-shadow:inset 0 1px 0 #ffffff50}
+#rtext{width:100%}#rmin{width:96px}#rat{width:112px;padding:6px 10px}
+#rlist{margin-top:8px}#rlist .note{padding:6px 12px;margin-bottom:6px}#rlist .name{flex:1;overflow-wrap:anywhere}
+#menu{position:absolute;display:none;z-index:9;width:160px;padding:6px;border-radius:16px;background:#1b1e2bfa;box-shadow:inset 0 1px 1px #ffffff80,inset 0 0 0 1px #ffffff20,0 6px 16px #000a}
+#menu button{display:flex;width:100%;justify-content:flex-start;padding:8px 12px;border-radius:11px}#menu button:hover{background:#ffffff1c}
+.mp{display:flex;gap:14px;align-items:center;text-align:left;margin-top:6px}
+.cover{position:relative;width:92px;height:92px;border-radius:16px;background:linear-gradient(135deg,#345,#113);display:grid;place-items:center;flex:none}
+.cover img{width:100%;height:100%;object-fit:cover;border-radius:16px}
+.badge{position:absolute;right:-6px;bottom:-6px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--accent,#0a6cff);box-shadow:0 2px 8px #0008}
+.badge .eq i{background:#fff}.badge svg{width:14px;height:14px}
+.meta{flex:1;min-width:0}.meta b,.meta .who{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta b{font-size:18px}.meta .who{color:var(--accent,#0a84ff);font-weight:600;margin:1px 0 7px}
+.meta div{display:flex;gap:6px;overflow:hidden}.meta i{font-style:normal;font-size:11px;padding:3px 9px;border-radius:10px;background:#ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.side{width:136px;flex:none;margin-right:6px}.keys{display:flex;justify-content:space-between;align-items:center}
+.mb{width:36px;height:36px;border-radius:50%}.mb svg{fill:currentColor;width:18px;height:18px}.mb.big svg{stroke-width:3.6}
+.mb.big{width:44px;height:44px;background:var(--accent,#0a6cff)}
+.vol{display:flex;align-items:center;gap:8px;margin-top:10px;padding:0 9px}.vol svg{width:14px;height:14px;opacity:.7}
+.vol input{flex:1;min-width:0;appearance:none;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent,#0a84ff) var(--v),#ffffff40 var(--v))}
+.vol input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:#fff}
+#seek{position:relative;height:22px;margin-top:16px;cursor:pointer}
+#seek .rest{clip-path:inset(0 0 0 var(--p,0));position:absolute;left:0;right:0;top:9px;height:4px;border-radius:4px;background:#ffffff38}
+#played{position:absolute;left:0;top:4px;height:14px;overflow:hidden;background:transparent}
+#played svg{display:block;width:500px;height:14px;stroke:var(--accent,#0a84ff);stroke-width:3;background:#0000}
+.live-wave #played path{animation:wave .8s linear infinite}@keyframes wave{to{transform:translateX(16px)}}
+#thumb{position:absolute;top:2px;width:4px;height:18px;margin-left:-2px;border-radius:3px;background:#fff}
+.times{font-size:12px;opacity:.75;font-variant-numeric:tabular-nums;pointer-events:none}
 .line{display:flex;justify-content:space-between;align-items:center}
 /* frosted grain */
 #n:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.13;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23f)'/%3E%3C/svg%3E")}
@@ -106,14 +141,16 @@ main.swap{animation:in .35s ease-out}
 </style>
 <svg width="0" height="0" style="position:absolute" color-interpolation-filters="sRGB"><filter id="bend" x="0" y="0" width="100%" height="100%"><feImage id="map" result="map" preserveAspectRatio="none" width="72" height="50"/><feDisplacementMap in="SourceGraphic" in2="map" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="bubble"></div>
+<div id="menu"><button data-menu="settings:open">Settings</button><button data-menu="quit">Quit Notch</button></div>
 <div id="n">
  <div id="wall"></div>
- <input id="pick" type="file" accept="image/*" hidden>
  <div id="pill"><b id="clock"></b><div id="info"></div><div id="bat"></div></div>
- <div id="full"><nav><i id="lens" class="glass"></i></nav><main></main><div id="theme"></div><div id="todo"><input id="task" maxlength="80" placeholder="Add a task and press Enter"><div id="tasks"></div></div></div>
+ <div id="full"><nav><i id="lens" class="glass"></i></nav><main></main><div id="todo"><input id="task" maxlength="80" placeholder="Add a task and press Enter"><div id="tasks"></div></div><div id="remind"><input class="field" id="rtext" maxlength="80" placeholder="Remind me to…">
+<div class="row"><button class="chip glass" data-in="5">in 5 min</button><button class="chip glass" data-in="15">in 15 min</button><button class="chip glass" data-in="30">in 30 min</button><button class="chip glass" data-in="60">in 60 min</button><button class="chip glass" id="own">Choose my own</button></div>
+<div class="row" id="custom" style="display:none"><input class="field" id="rmin" type="number" min="1" placeholder="Minutes"><button class="chip glass" id="bymin">Set</button><span class="dim">or at</span><input class="field" id="rat" type="time"><button class="chip glass" id="byat">Set</button></div>
+<div id="rlist"></div></div></div>
 </div>
 <script>
-let picking=false;
 // show script errors on the notch instead of failing silently
 window.onerror=msg=>{const el=document.getElementById('info');if(el)el.textContent=msg};
 const $=s=>document.querySelector(s), send=m=>window.ipc?.postMessage(m), n=$('#n');
@@ -140,12 +177,12 @@ const P={
  copy:'M9 9h11v11H9zM5 15H4V4h11v1',
  folder:'M3 6h6l2 3h10v10H3z',
  x:'M6 6l12 12M18 6L6 18',
- Theme:'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3 0-5-4-9-9-9M8 9h.01M13 7h.01M7 14h.01',
  Todo:'M9 6h11M9 12h11M9 18h11M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2',
  shot:'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12h6M12 9v6',
  lock:'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
  tasks:'M3 12h4l3-8 4 16 3-8h4',
  awake:'M12 8a4 4 0 1 0 .01 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19',
+ Remind:'M12 5a8 8 0 1 0 .01 0M12 9v4l3 2M5 3L2 6M19 3l3 3',
  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',bolt:'M13 2L4 14h7l-1 8 9-12h-7z'
 };
 const icon=k=>`<svg viewBox="0 0 24 24"><path d="${P[k]}"/></svg>`;
@@ -210,11 +247,19 @@ const tabs={
  Timer:()=>{const chip=(attr,label,on)=>`<button class="chip glass ${on?'on':''}" ${attr}>${label}</button>`;
   return `<div class="big" id="count" style="font-size:58px;margin-top:4px"></div><div class="dim">${!total?'Pick a focus length':paused?'Paused':'Focusing'}</div><div class="row">${[5,15,25,50].map(v=>chip(`data-min="${v}"`,v+' min',total===v*60)).join('')}</div>${total?`<div class="row">${chip('data-min="pause"',paused?'Resume':'Pause')}${chip('data-min="0"','Stop')}</div>`:''}`},
  Time:()=>`<div class="big">${time()}</div><div class="dim">${new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})}</div><div class="row"><span class="chip glass">${battery()||'No battery'}</span></div>`,
- Music:()=>{const m=d.media, b=(c,i,x='glass')=>`<button class="round ${x}" data-cmd="${c}">${icon(i)}</button>`;
+ Music:()=>{const m=d.media;
   if(!m)return `<div class="art">${icon('Music')}</div><div class="dim">Nothing is playing. Start a song in any player.</div>`;
-  return `${m.art?`<img class="glow" src="${m.art}">`:''}<div class="now">${m.art?`<img class="art" src="${m.art}">`:`<div class="art">${icon('Music')}</div>`}<div><b>${esc(m.title)}</b><div class="dim">${esc(m.artist)}</div>${m.art?'':`<div class="dim" style="font-size:10px">No cover: ${esc(m.artError||'none sent')}</div>`}</div>${m.playing?eq:''}</div>
-  <div class="bar"><i id="prog"></i></div><div class="line dim"><span id="pos"></span><span>${mmss(m.len)}</span></div>
-  <div class="row">${b('voldown','voldown')}${b('prev','prev')}${b('play',m.playing?'pause':'play','main')}${b('next','next')}${b('volup','sound')}</div>`},
+  const b=(c,i,x='')=>`<button class="mb ${x}" data-cmd="${c}" aria-label="${c}">${icon(i)}</button>`;
+  const app=['Spotify','Chrome','Edge','Firefox'].find(n=>(m.app||'').toLowerCase().includes(n.toLowerCase()));
+  // two waves' worth of path past the end, so it can scroll without a gap
+  const wave='M-16 7'+' q4 -5 8 0 t8 0'.repeat(34);
+  return `${m.art?`<img class="glow" src="${m.art}">`:''}<div class="mp">
+   <div class="cover">${m.art?`<img src="${m.art}">`:icon('Music')}<span class="badge">${m.playing?eq:icon('pause')}</span></div>
+   <div class="meta"><b>${esc(m.title)}</b><span class="who">${esc(m.artist)}</span><div>${[m.album,app].filter(Boolean).map(t=>`<i>${esc(t)}</i>`).join('')}</div></div>
+   <div class="side"><div class="keys">${b('prev','prev')}${b('play',m.playing?'pause':'play','big')}${b('next','next')}</div>
+    <label class="vol">${icon('sound')}<input type="range" min="0" max="100" data-slide="vol" aria-label="Volume"></label></div></div>
+  <div id="seek" class="${m.playing?'live-wave':''}"><div class="rest"></div><div id="played"><svg viewBox="0 0 500 14" width="500" height="14"><path d="${wave}"/></svg></div><i id="thumb"></i></div>
+  <div class="line times"><span id="pos"></span><span id="rem"></span></div>`},
  Calendar:()=>{const t=new Date(), f=new Date(t.getFullYear(),t.getMonth()+month,1), days=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();
   let c=[...'MTWTFSS'].map(x=>`<span class="dim">${x}</span>`).join('')+'<span></span>'.repeat((f.getDay()+6)%7);
   for(let i=1;i<=days;i++)c+=`<span class="${!month&&i===t.getDate()?'today':''}">${i}</span>`;
@@ -228,9 +273,16 @@ const tabs={
   const b=(c,i,k,label)=>`<button data-cmd="shelf:${c}:${i}" title="${label}" aria-label="${label}">${icon(k)}</button>`;
   return `<div class="drop dim">Drop files here to keep them handy</div>`+list.map((f,i)=>`<div class="note glass file"><span class="name" style="opacity:${f.missing?.4:1}">${esc(f.name)}${f.missing?' (moved or deleted)':''}</span>${b('open',i,'play','Open')}${b('show',i,'folder','Show in folder')}${b('copy',i,'copy','Copy file')}${b('del',i,'x','Remove')}</div>`).join('')+(list.length?'<button class="chip glass" data-cmd="shelf:clear">Clear all</button>':'')},
  Todo:()=>'',
- Theme:()=>'',
- Controls:()=>{const t=(c,l,on)=>`<button class="tile ${on?'on':''}" data-cmd="${c}"><span class="round glass chip" style="justify-content:center">${icon(c)}</span>${l}</button>`;
-  return `${d.update?`<div class="row"><button class="chip glass on" data-cmd="update">Update to ${esc(d.update)}</button></div>`:''}${d.updateError?`<div class="dim">Update failed: ${esc(d.updateError)}</div>`:''}<div class="controls">${t('wifi','Wi-Fi',d.radios?.wifi)}${t('bt','Bluetooth',d.radios?.bt)}${t('network','Network')}${t('sound','Sound')}${t('display','Display')}${t('nightlight','Night light')}${t('batterysaver','Battery saver')}${t('shot','Screenshot')}${t('lock','Lock PC')}${t('tasks','Task Manager')}${t('awake','Keep awake',awake)}${t('quit','Quit notch')}</div>`}
+ Remind:()=>'',
+ Controls:()=>{const r=d.radios||{};
+  const card=(on,ic,title,sub,toggle,open)=>`<div class="qc ${on?'on':''}"><button class="dot" data-cmd="${toggle}" aria-label="${title}">${icon(ic)}</button><button class="txt" data-cmd="${open}"><b>${title}</b><span>${esc(sub)}</span></button></div>`;
+  const tile=(c,ic,l,on)=>`<button class="qt ${on?'on':''}" data-cmd="${c}">${icon(ic)}<span>${l}</span></button>`;
+  const slider=(k,ic)=>`<label class="sl">${icon(ic)}<input type="range" min="0" max="100" data-slide="${k}" aria-label="${k}"></label>`;
+  return `${d.update?`<div class="row"><button class="chip glass on" data-cmd="update">Update to ${esc(d.update)}</button></div>`:''}${d.updateError?`<div class="dim">Update failed: ${esc(d.updateError)}</div>`:''}
+  <div class="qtop"><div class="qleft"><div class="qcs">${card(r.wifi,'wifi','Wi-Fi',r.wifi?d.net||'On':'Off','wifi','network')}${card(r.bt,'bt','Bluetooth',r.bt?'On':'Off','bt','bluetooth')}${card(true,'sound','Sound',d.vol==null?'Settings':'Volume mixer','sound','sound')}${card(false,'batterysaver','Power',d.battery==null?'Plugged in':d.charging?'Charging':'On battery','batterysaver','powersleep')}</div>
+  ${d.bright==null?'':slider('bright','awake')}${slider('vol','sound')}</div><div class="qts">${tile('focusmode','Alerts','Focus')}${tile('dark','nightlight','Dark mode',d.dark)}${tile('shot','shot','Screenshot')}${tile('nightlight','awake','Night light')}</div></div>
+  <div class="qbottom">${tile('cast','display','Cast')}${tile('lock','lock','Lock PC')}${tile('awake','batterysaver','Keep awake',awake)}${tile('tasks','tasks','Tasks')}</div>
+  <div class="row"><button class="chip glass" data-cmd="quit">Quit notch</button></div>`}
 };
 const names=Object.keys(tabs);
 $('nav').insertAdjacentHTML('beforeend',names.map(k=>`<button data-tab="${k}" title="${k}" aria-label="${k}">${icon(k)}<span>${k}</span></button>`).join(''));
@@ -240,11 +292,15 @@ function render(){
   const lens=$('#lens'), at=String(names.indexOf(tab));
   if(lens.dataset.at!==at){lens.dataset.at=at;lens.style.setProperty('--i',at);lens.classList.add('moving');clearTimeout(lens.t);lens.t=setTimeout(()=>lens.classList.remove('moving'),480)}
   set($('main'),ask?prompt_():tabs[tab]());
-  const theming=tab==='Theme'&&!ask;
   const listing=tab==='Todo'&&!ask;
+  const reminding=tab==='Remind'&&!ask;
+  $('#remind').style.display=reminding?'block':'none';
   $('#todo').style.display=listing?'block':'none';
-  $('main').style.display=theming||listing?'none':'';$('#theme').style.display=theming?'block':'none';
-  if(tab==='Music'&&d.media){const p=position();$('#prog').style.width=(d.media.len?p/d.media.len*100:0)+'%';$('#pos').textContent=mmss(p)}
+  $('main').style.display=listing||reminding?'none':'';
+  if(tab==='Music'&&d.media&&$('#seek')){const p=position(),pct=(d.media.len?p/d.media.len*100:0)+'%';
+    $('#played').style.width=pct;$('#seek').style.setProperty('--p',pct);$('#thumb').style.left=pct;$('#pos').textContent=mmss(p);$('#rem').textContent='-'+mmss(Math.max(0,d.media.len-p))}
+  // sliders are filled in here so a refresh never interrupts a drag
+  document.querySelectorAll('[data-slide]').forEach(x=>{if(x!==sliding){x.value=d[x.dataset.slide]??50}x.style.setProperty('--v',x.value+'%')});
   if($('#count'))$('#count').textContent=mmss(left());
   $('#clock').textContent=time();
   const bubble=$('#bubble');
@@ -256,14 +312,16 @@ function render(){
 function size(){
   const open=n.classList.contains('open'), live=!open&&!!(total||d.update||d.media?.playing);
   n.classList.toggle('live',live);
-  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?338:pop?134:58, key=w+','+h;
+  const tall=open&&tab==='Controls'&&!ask;
+  n.classList.toggle('tall',tall);n.classList.toggle('dimless',d.bright==null);
+  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?(tall?(d.bright==null?378:414):338):pop?134:58, key=w+','+h;
   if(key===last)return;
   const grow=!last||w>=+last.split(',')[0];
   last=key; clearTimeout(shrink);
   shrink=setTimeout(()=>send('clip:'+key),grow?0:580);
 }
-n.onmouseenter=()=>{picking=false;clearTimeout(leave);n.classList.add('open');size();render()};
-n.onmouseleave=()=>leave=setTimeout(()=>{if(ask||picking||document.activeElement===$('#task'))return;n.classList.remove('open');size()},300);
+n.onmouseenter=()=>{clearTimeout(leave);n.classList.add('open');size();render()};
+n.onmouseleave=()=>leave=setTimeout(()=>{if(ask||(document.activeElement?.tagName==='INPUT'&&document.activeElement.type!=='range'))return;n.classList.remove('open');size()},300);
 n.onmousemove=e=>{const r=n.getBoundingClientRect();n.style.setProperty('--x',e.clientX-r.left+'px');n.style.setProperty('--y',e.clientY-r.top+'px')};
 document.onpointerdown=e=>{const b=e.target.closest('button');if(!b)return;
   const {tab:t,m,cmd,min}=b.dataset;
@@ -295,12 +353,7 @@ render();size();
 send('shelf:list');
 
 // themes: [name, top hue, bottom hue, saturation %, accent hue]
-const PRESETS=[['Glass',225,232,18,210],['Graphite',220,220,4,210],['Midnight',250,260,45,265],['Ocean',195,215,65,190],['Forest',150,170,42,145],['Sunset',15,300,55,20],['Rose',335,350,48,335],['Lavender',270,290,42,275],['Cherry',355,340,65,355],['Gold',42,25,55,38]];
 let theme={h1:225,h2:232,s:18,ac:210,a:88,wall:'',blur:true};
-$('#theme').innerHTML=`<div class="themes">${PRESETS.map((p,i)=>`<button data-preset="${i}"><i style="background:linear-gradient(135deg,hsl(${p[1]} ${p[3]+15}% 55%),hsl(${p[2]} ${p[3]}% 18%))"></i>${p[0]}</button>`).join('')}</div>
-<label>Your own color<input type="range" id="hue" min="0" max="359"></label>
-<label id="blurrow">Photo blur<input type="range" id="blurry" min="0" max="30"></label>
-<div class="row"><button class="chip glass" id="upload">Add a photo</button><button class="chip glass" id="nowall">Remove photo</button></div>`;
 function paint(){
   for(const k of ['h1','h2'])n.style.setProperty('--'+k,theme[k]);
   n.style.setProperty('--s',theme.s+'%');n.style.setProperty('--a',.97);
@@ -310,28 +363,9 @@ function paint(){
   // older saved themes stored blur as on/off
   if(typeof theme.blur==='boolean')theme.blur=theme.blur?14:0;
   w.style.filter=theme.blur?`blur(${theme.blur}px)`:'';w.style.inset=-2*theme.blur+'px';
-  $('#blurrow').style.display=$('#nowall').style.display=theme.wall?'':'none';
-  $('#blurry').value=theme.blur;
-  $('#hue').value=theme.h1;
-  document.querySelectorAll('[data-preset]').forEach(x=>{const p=PRESETS[x.dataset.preset];x.classList.toggle('on',!theme.wall&&p[1]===theme.h1&&p[2]===theme.h2&&p[3]===theme.s)});
+
 }
-const save=()=>send('theme:save:'+JSON.stringify(theme));
 function load_theme(saved){Object.assign(theme,saved);paint()}
-$('#theme').oninput=e=>{if(e.target.id==='blurry'){theme.blur=+e.target.value;paint();return}const h=+e.target.value;Object.assign(theme,{h1:h,h2:h,s:48,ac:h,wall:''});paint()};
-$('#theme').onchange=save;
-$('#theme').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.preset){const [,h1,h2,s,ac]=PRESETS[b.dataset.preset];Object.assign(theme,{h1,h2,s,ac,a:88,wall:''})}
-  else if(b.id==='upload'){picking=true;$('#pick').click();return}
-  else theme.wall='';
-  paint();save()};
-$('#pick').oncancel=()=>picking=false;
-$('#pick').onchange=async e=>{
-  picking=false;const file=e.target.files[0];if(!file)return;
-  // shrink large photos so they load quickly
-  const img=await createImageBitmap(file), k=Math.min(1,1080/img.width), c=document.createElement('canvas');
-  c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  theme.wall=c.toDataURL('image/jpeg',.85);e.target.value='';paint();save();
-};
 paint();send('theme:load');
 let todos=[];
 function drawTodos(){
@@ -360,7 +394,71 @@ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   im.data.set([128-127*bend*Math.sign(px)*qx/len,128-127*bend*Math.sign(py)*qy/len,128,255],(y*w+x)*4);
 }
 x2.putImageData(im,0,0);$('#map').setAttribute('href',c.toDataURL())}
-$('#bubble').onclick=()=>{toast=null;render();size()};
+$('#bubble').onclick=()=>{if(toast?.news)send('welcome:read');toast=null;render();size()};
+// after an update, say hello until the notes are opened
+function welcome(version){
+  notify({app:'Welcome to Notch '+version,text:'Click here to read what’s new',news:true});
+  clearTimeout(toastTimer);
+}
+send('welcome:check');
+let sliding=null;
+document.addEventListener('input',e=>{const k=e.target.dataset.slide;if(!k)return;
+  sliding=e.target;e.target.style.setProperty('--v',e.target.value+'%');d[k]=+e.target.value;
+  if(k==='vol')send('vol:'+d[k])});
+document.addEventListener('change',e=>{const k=e.target.dataset.slide;if(!k)return;
+  sliding=null;if(k==='bright')send('bright:'+e.target.value)});
+document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-cmd=dark]')){d.dark=!d.dark;render()}});
+// reminders
+let reminders=[];
+const clock=at=>new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function drawReminders(){
+  $('#rlist').innerHTML=reminders.map((r,i)=>`<div class="note glass"><span class="name">${esc(r.text)}</span><span class="dim">${clock(r.at)}</span><button data-forget="${i}" aria-label="Delete">${icon('x')}</button></div>`).join('');
+}
+const saveReminders=()=>{reminders.sort((a,b)=>a.at-b.at);drawReminders();send('remind:save:'+JSON.stringify(reminders))};
+function load_remind(saved){reminders=saved;drawReminders()}
+function addReminder(at){
+  const box=$('#rtext'), text=box.value.trim();
+  if(!text){box.placeholder='Write what to remind you first';box.onpointerdown?.();return}
+  reminders.push({text,at});box.value='';$('#rmin').value='';saveReminders();
+}
+$('#remind').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='own'){const hidden=$('#custom').style.display==='none';$('#custom').style.display=hidden?'flex':'none';b.classList.toggle('on',hidden)}
+  else if(b.dataset.in)addReminder(Date.now()+b.dataset.in*60000);
+  else if(b.dataset.forget!==undefined){reminders.splice(b.dataset.forget,1);saveReminders()}
+  else if(b.id==='bymin'){const m=+$('#rmin').value;if(m>0)addReminder(Date.now()+m*60000)}
+  else if(b.id==='byat'&&$('#rat').value){
+    const [h,m]=$('#rat').value.split(':'), at=new Date();at.setHours(h,m,0,0);
+    if(at<=Date.now())at.setDate(at.getDate()+1); // that time has passed, so tomorrow
+    addReminder(+at)}
+};
+// the notch only takes the keyboard while you're typing
+for(const x of document.querySelectorAll('#remind input')){
+  x.onpointerdown=()=>{send('focus:true');setTimeout(()=>x.focus(),50)};
+  x.onblur=()=>setTimeout(()=>{if(document.activeElement?.tagName!=='INPUT')send('focus:false')},150);
+}
+setInterval(()=>{
+  const due=reminders.find(r=>r.at<=Date.now());if(!due)return;
+  reminders.splice(reminders.indexOf(due),1);saveReminders();
+  chime();notify({app:'Reminder',text:due.text});clearTimeout(toastTimer); // stays until you click it
+},1000);
+send('remind:load');
+const menu=$('#menu'), hideMenu=()=>menu.style.display='none';
+oncontextmenu=e=>{e.preventDefault();
+  if(!n.contains(e.target))return;
+  const box=n.getBoundingClientRect();
+  menu.style.display='block';
+  menu.style.left=Math.min(e.clientX,box.right-menu.offsetWidth-8)+'px';
+  menu.style.top=Math.min(e.clientY,box.bottom-menu.offsetHeight-8)+'px';
+};
+menu.onclick=e=>{const b=e.target.closest('button');if(b){send(b.dataset.menu);hideMenu()}};
+// the menu sits outside the notch element, so keep the notch open while the mouse is on it
+menu.onmouseenter=()=>clearTimeout(leave);
+menu.onmouseleave=()=>{hideMenu();if(!n.matches(':hover'))n.onmouseleave()};
+document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))hideMenu()});
+// click anywhere on the wave to jump there
+document.addEventListener('pointerdown',e=>{const bar=e.target.closest('#seek');if(!bar||!d.media?.len)return;
+  const r=bar.getBoundingClientRect(), secs=Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*d.media.len);
+  position();base=cur=secs;seenAt=Date.now();send('seek:'+secs);render()});
 // the timer keeps its own clock, so it runs even between system updates
 setInterval(()=>{
   if(total&&!paused&&!left()){total=ends=0;chime();notify({app:'Timer',text:'Time is up'})}

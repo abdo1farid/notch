@@ -1,6 +1,6 @@
 [package]
 name = "notch"
-version = "0.7.0"
+version = "0.12.1"
 edition = "2021"
 
 [dependencies]
@@ -21,12 +21,14 @@ features = [
   "Media_Control", "Storage_Streams", "Win32_UI_Input_KeyboardAndMouse", "Devices_Radios",
   "UI_Notifications", "UI_Notifications_Management",
   "Win32_Foundation", "Win32_Graphics_Gdi",
-  "Win32_System_Power", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+  "Win32_System_Power", "Win32_UI_Shell", "Networking_Connectivity", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints",
+  "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_WindowsAndMessaging",
 ]
 
 [profile.release]
-opt-level = "s"
-lto = true
-codegen-units = 1
+# light on memory while compiling
+opt-level = 2
+lto = false
+codegen-units = 16
 strip = true
 panic = "abort"

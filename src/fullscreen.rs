@@ -38,7 +38,7 @@ pub fn update(notch: HWND, scale: f64, revealed: &mut bool) {
             *revealed = false;
         } else if mouse.y <= m.top + 2 && from_middle < 220.0 * scale {
             *revealed = true;
-        } else if from_middle > 310.0 * scale || (mouse.y - m.top) as f64 > 350.0 * scale {
+        } else if from_middle > 310.0 * scale || (mouse.y - m.top) as f64 > 440.0 * scale {
             *revealed = false; // the mouse moved away
         }
 
