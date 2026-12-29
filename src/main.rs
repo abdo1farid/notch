@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 use base64::{engine::general_purpose::STANDARD, Engine};
+mod fullscreen;
 mod shelf;
 mod update;
 
@@ -188,7 +189,8 @@ fn main() {
 
     // A bare popup: no frame or title bar, hidden from Alt+Tab, never takes focus, always on top.
     let pin = move || unsafe {
-        let style = (WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS).0 as isize;
+        let visible = GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE.0 as isize;
+        let style = (WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS).0 as isize | visible;
         let mut flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
         if GetWindowLongPtrW(hwnd, GWL_STYLE) != style {
             SetWindowLongPtrW(hwnd, GWL_STYLE, style);
@@ -280,6 +282,14 @@ fn main() {
     });
     let updater = event_loop.create_proxy();
 
+    let ticker = event_loop.create_proxy();
+    thread::spawn(move || {
+        while ticker.send_event("tick".into()).is_ok() {
+            thread::sleep(Duration::from_millis(150));
+        }
+    });
+    let mut revealed = false;
+
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
         match event {
@@ -308,6 +318,8 @@ fn main() {
                     let _ = webview.evaluate_script(&format!("update({})", json!({ "shelf": files })));
                 } else if let Some(on) = msg.strip_prefix("drag:") {
                     let _ = webview.evaluate_script(&format!("dragging({})", on == "true"));
+                } else if msg == "tick" {
+                    fullscreen::update(hwnd, scale, &mut revealed);
                 } else if msg == "update" {
                     let done = updater.clone();
                     thread::spawn(move || {
