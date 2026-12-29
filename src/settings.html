@@ -2,35 +2,49 @@
 <meta charset="utf-8">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;user-select:none}
-body{font:14px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#fff;background:linear-gradient(160deg,#2a2f42,#11131c 60%);height:100vh;display:flex}
-aside{width:170px;padding:18px 10px;background:#ffffff0a;border-right:1px solid #ffffff18}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-aside button{display:block;width:100%;text-align:left;padding:10px 14px;border-radius:14px;margin-bottom:4px}
-aside button.on,.themes button.on{background:#ffffff1c;box-shadow:inset 0 1px 0 #ffffff50}
-section{flex:1;padding:22px 26px;overflow:auto;display:none}section.on{display:block}
-h1{font-size:22px;margin-bottom:14px}
+body{font:14px "Segoe UI Variable Display","Segoe UI",sans-serif;color:#f4f6ff;height:100vh;display:flex;gap:12px;padding:12px;
+ background:radial-gradient(600px at 0 0,#3b4a8c66,transparent),radial-gradient(500px at 100% 100%,#7a3f8a55,transparent),#0e1018}
+aside,section{border-radius:22px;background:#ffffff0d;box-shadow:inset 0 1px 0 #ffffff2e,inset 0 0 0 1px #ffffff10}
+aside{width:176px;flex:none;padding:12px 10px}
+aside:before{content:"Notch";display:block;font-size:20px;font-weight:700;padding:6px 12px 16px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;transition:background .2s,transform .15s}button:active{transform:scale(.95)}
+aside button{display:block;width:100%;text-align:left;padding:10px 14px;border-radius:14px;margin-bottom:4px;color:#ffffffb8}
+aside button:hover{background:#ffffff10}aside button.on{background:#0a84ff;color:#fff;box-shadow:0 4px 14px #0a84ff55}
+section{flex:1;padding:22px 24px;overflow-y:auto;display:none}section.on{display:block;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+h1{font-size:22px;letter-spacing:-.4px;margin-bottom:14px}
 .themes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .themes button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-radius:16px;font-size:12px}
-.themes i{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff70}
+.themes button:hover{background:#ffffff10}.themes button.on{background:#ffffff1c}.themes button.on i{box-shadow:0 0 0 2px #fff}
+.themes i{width:38px;height:38px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff60}
 label{display:flex;align-items:center;gap:14px;margin-top:18px;white-space:nowrap}
-input[type=range]{flex:1;accent-color:#0a84ff}
-#hue{appearance:none;height:10px;border-radius:9px;background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
-#hue::-webkit-slider-thumb{appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008}
-.pill{padding:9px 18px;border-radius:20px;background:#ffffff18;box-shadow:inset 0 1px 0 #ffffff40;margin:18px 8px 0 0}
-li{list-style:none;padding:10px 14px;margin-bottom:8px;border-radius:14px;background:#ffffff12}
-p{color:#ffffffb0;line-height:1.6}
+input[type=range]{flex:1;appearance:none;height:8px;border-radius:8px;background:#ffffff22}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #000a}
+#hue{background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+.pill{padding:9px 18px;border-radius:20px;background:#ffffff16;box-shadow:inset 0 1px 0 #ffffff38;margin:14px 8px 0 0}.pill:hover{background:#ffffff28}
+li{list-style:none;padding:11px 14px;margin-bottom:8px;border-radius:14px;background:#ffffff0f}
+p{color:#ffffffb8;line-height:1.7}#said{margin-top:14px;color:#7cc4ff}
+::-webkit-scrollbar{width:12px}::-webkit-scrollbar-track{background:transparent;margin:14px 0}
+::-webkit-scrollbar-thumb{background:#ffffff30;border-radius:12px;border:4px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:#ffffff66}
 </style>
-<aside><button data-page="look" class="on">Appearance</button><button data-page="new">What’s new</button><button data-page="about">About</button></aside>
+<aside><button data-page="look" class="on">Appearance</button><button data-page="gcal">Calendar</button><button data-page="new">What’s new</button><button data-page="about">About</button></aside>
 <section id="look" class="on"><h1>Appearance</h1><div class="themes"></div>
+ <p style="margin-top:14px">Position</p><button class="pill" style="margin-top:6px" data-pos="top">Top</button><button class="pill" style="margin-top:6px" data-pos="bottom">Bottom</button><button class="pill" style="margin-top:6px" data-pos="left">Left</button><button class="pill" style="margin-top:6px" data-pos="right">Right</button>
  <label>Your own color<input type="range" id="hue" min="0" max="359"></label>
  <label id="blurrow">Photo blur<input type="range" id="blur" min="0" max="30"></label>
  <button class="pill" id="upload">Add a photo</button><button class="pill" id="nowall">Remove photo</button>
  <input id="pick" type="file" accept="image/*" hidden></section>
+<section id="gcal"><h1>Google Calendar</h1>
+ <p>1. Open Google Calendar in your browser, then Settings.<br>2. Click your calendar on the left.<br>3. Under “Integrate calendar”, copy the <b>Secret address in iCal format</b>.<br>4. Paste it here and press Save.</p>
+ <input id="ical" type="password" placeholder="https://calendar.google.com/calendar/ical/…" style="width:100%;margin-top:14px;padding:10px 14px;border:0;border-radius:14px;background:#ffffff18;color:#fff;user-select:text">
+ <button class="pill" id="savecal">Save</button><button class="pill" id="forget">Disconnect</button><p id="said"></p></section>
 <section id="new"><h1>What’s new</h1><ul></ul></section>
-<section id="about"><h1>Notch for Windows</h1><p>Version __VERSION__<br>A glass notch for your desktop, built in Rust.<br>Made by abdo1farid.</p><button class="pill" id="github">Open on GitHub</button></section>
+<section id="about"><h1>Notch for Windows</h1><p>Version __VERSION__<br>A glass notch for your desktop, built in Rust.<br>Made by abdo1farid.</p><button class="pill" id="github">Open on GitHub</button><button class="pill" id="quit">Quit Notch</button></section>
 <script>
 const $=s=>document.querySelector(s), send=m=>window.ipc?.postMessage(m);
 const PRESETS=[['Glass',225,232,18,210],['Graphite',220,220,4,210],['Midnight',250,260,45,265],['Ocean',195,215,65,190],['Forest',150,170,42,145],['Sunset',15,300,55,20],['Rose',335,350,48,335],['Lavender',270,290,42,275],['Cherry',355,340,65,355],['Gold',42,25,55,38]];
+window.said=t=>document.getElementById('said').textContent=t;
 const theme={h1:225,h2:232,s:18,ac:210,a:88,wall:'',blur:14,...__THEME__};
 if(typeof theme.blur==='boolean')theme.blur=theme.blur?14:0;
 $('.themes').innerHTML=PRESETS.map((p,i)=>`<button data-preset="${i}"><i style="background:linear-gradient(135deg,hsl(${p[1]} ${p[3]+15}% 55%),hsl(${p[2]} ${p[3]}% 18%))"></i>${p[0]}</button>`).join('');
@@ -42,11 +56,15 @@ function show(){
 }
 const save=()=>{show();send('theme:save:'+JSON.stringify(theme))};
 document.onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  const {page,preset}=b.dataset;
+  const {page,preset,pos}=b.dataset;
+  if(pos)return send('pos:'+pos);
+  if(b.id==='savecal'){send('gcal:'+$('#ical').value);$('#ical').value='';$('#said').textContent='Checking the address…';return}
+  if(b.id==='forget'){send('gcal:');$('#said').textContent='Disconnected.';return}
   if(page)document.querySelectorAll('aside button,section').forEach(x=>x.classList.toggle('on',x===b||x.id===page));
   else if(preset){const [,h1,h2,s,ac]=PRESETS[preset];Object.assign(theme,{h1,h2,s,ac,wall:''});save()}
   else if(b.id==='upload')$('#pick').click();
   else if(b.id==='nowall'){theme.wall='';save()}
+  else if(b.id==='quit')send('quit');
   else if(b.id==='github')send('link:github')};
 $('#hue').onchange=e=>{const h=+e.target.value;Object.assign(theme,{h1:h,h2:h,s:48,ac:h,wall:''});save()};
 $('#blur').onchange=e=>{theme.blur=+e.target.value;save()};

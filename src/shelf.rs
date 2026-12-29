@@ -55,3 +55,7 @@ pub fn handle(cmd: &str) -> Value {
         }))
         .collect()
 }
+
+pub fn path(index: usize) -> Option<PathBuf> {
+    load().into_iter().nth(index)
+}

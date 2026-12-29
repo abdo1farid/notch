@@ -2,6 +2,8 @@
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod fullscreen;
+mod extras;
+mod place;
 mod shelf;
 mod system;
 mod welcome;
@@ -9,7 +11,8 @@ mod update;
 
 use serde_json::{json, Value};
 use std::{thread, time::Duration};
-use sysinfo::{Disks, System};
+use sysinfo::{Disks, Networks, System};
+use windows::Media::MediaPlaybackAutoRepeatMode;
 use tao::{
     dpi::{LogicalSize, PhysicalPosition},
     event::{Event, WindowEvent},
@@ -55,13 +58,18 @@ fn artwork(stream: windows::Storage::Streams::IRandomAccessStreamReference) -> w
     Ok(format!("data:{};base64,{}", kind, STANDARD.encode(bytes)))
 }
 
-fn media(cache: &mut (String, Value), tick: u32) -> windows::core::Result<Value> {
-    let s = Media::RequestAsync()?.get()?.GetCurrentSession()?;
+fn media(manager: &Media, cache: &mut (String, Value, u32)) -> windows::core::Result<Value> {
+    let s = manager.GetCurrentSession()?;
     let p = s.TryGetMediaPropertiesAsync()?.get()?;
     let t = s.GetTimelineProperties()?;
     // Read the cover on a new song, and again now and then: some players add it late.
     let key = format!("{}|{}", p.Title()?, p.Artist()?);
-    if key != cache.0 || tick % 6 == 0 {
+    if key != cache.0 {
+        cache.2 = 0;
+    }
+    cache.2 = cache.2.saturating_add(1);
+    // right away, then a few more times in case the player is late with the picture
+    if [1, 4, 10, 25, 50].contains(&cache.2) {
         cache.1 = match p.Thumbnail().and_then(artwork) {
             Ok(src) => json!({ "src": src }),
             Err(e) => json!({ "err": format!("{:?} {}", e.code(), e.message()) }),
@@ -75,6 +83,8 @@ fn media(cache: &mut (String, Value), tick: u32) -> windows::core::Result<Value>
         "len": t.EndTime()?.Duration / 10_000_000,
         "album": p.AlbumTitle()?.to_string(),
         "app": s.SourceAppUserModelId()?.to_string(),
+        "shuffle": s.GetPlaybackInfo()?.IsShuffleActive().and_then(|r| r.Value()).unwrap_or(false),
+        "repeat": s.GetPlaybackInfo()?.AutoRepeatMode().and_then(|r| r.Value()).map_or(false, |m| m != MediaPlaybackAutoRepeatMode::None),
         "title": p.Title()?.to_string(),
         "artist": p.Artist()?.to_string(),
         "playing": s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing
@@ -93,7 +103,8 @@ fn notifications() -> windows::core::Result<Vec<Value>> {
             for t in binding.GetTextElements()? {
                 text.push(t.Text()?.to_string());
             }
-            Ok(json!({ "id": n.Id()?, "app": app, "text": text.join(" – ") }))
+            let time = n.CreationTime()?.UniversalTime / 10_000 - 11_644_473_600_000;
+            Ok(json!({ "time": time, "id": n.Id()?, "app": app, "text": text.join(" – ") }))
         };
         if let Ok(v) = read() {
             out.push(v);
@@ -129,6 +140,24 @@ fn action(cmd: &str) -> windows::core::Result<()> {
     if let Some(value) = cmd.strip_prefix("seek:") {
         let ticks = value.parse::<i64>().unwrap_or(0) * 10_000_000;
         Media::RequestAsync()?.get()?.GetCurrentSession()?.TryChangePlaybackPositionAsync(ticks)?.get()?;
+    }
+    if cmd == "clearnotes" {
+        UserNotificationListener::Current()?.ClearNotifications()?;
+    }
+    if let Some(id) = cmd.strip_prefix("dismiss:") {
+        UserNotificationListener::Current()?.RemoveNotification(id.parse().unwrap_or(0))?;
+    }
+    if cmd == "shuffle" || cmd == "repeat" {
+        let s = Media::RequestAsync()?.get()?.GetCurrentSession()?;
+        let info = s.GetPlaybackInfo()?;
+        if cmd == "shuffle" {
+            let on = info.IsShuffleActive().and_then(|r| r.Value()).unwrap_or(false);
+            s.TryChangeShuffleActiveAsync(!on)?.get()?;
+        } else {
+            let mode = info.AutoRepeatMode().and_then(|r| r.Value()).unwrap_or(MediaPlaybackAutoRepeatMode::None);
+            let next = if mode == MediaPlaybackAutoRepeatMode::None { MediaPlaybackAutoRepeatMode::List } else { MediaPlaybackAutoRepeatMode::None };
+            s.TryChangeAutoRepeatModeAsync(next)?.get()?;
+        }
     }
     match cmd {
         "dark" => system::toggle_dark(),
@@ -206,6 +235,21 @@ fn typing(hwnd: HWND, on: bool) {
 
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --in-process-gpu --renderer-process-limit=1 --disable-extensions --disable-background-networking --js-flags=--max-old-space-size=64";
 
+fn send_calendar(proxy: &tao::event_loop::EventLoopProxy<String>) {
+    let state = match extras::calendar() {
+        Some(Ok(text)) => json!({ "ics": text, "calendarError": null }),
+        Some(Err(why)) => json!({ "ics": null, "calendarError": why }),
+        None => json!({ "ics": null, "calendarError": null }),
+    };
+    let status = match (state["calendarError"].as_str(), state["ics"].as_str()) {
+        (Some(why), _) => why.to_string(),
+        (_, Some(text)) => format!("Connected. {} events found in this calendar.", text.matches("BEGIN:VEVENT").count()),
+        _ => "Not connected.".to_string(),
+    };
+    let _ = proxy.send_event(format!("data:{state}"));
+    let _ = proxy.send_event(format!("calstatus:{status}"));
+}
+
 fn main() {
     let event_loop = EventLoopBuilder::<String>::with_user_event().build();
     let window = WindowBuilder::new()
@@ -230,7 +274,8 @@ fn main() {
     let hwnd = HWND(window.hwnd() as _);
     let clip = move |w: f64, h: f64| unsafe {
         let px = |v: f64| (v * scale) as i32;
-        SetWindowRgn(hwnd, CreateRectRgn(px((W - w) / 2.0), 0, px((W + w) / 2.0), px(h)), true);
+        let (a, b, c, d) = place::region(w, h);
+        SetWindowRgn(hwnd, CreateRectRgn(px(a), px(b), px(c), px(d)), true);
     };
     clip(260.0, 58.0);
 
@@ -278,10 +323,13 @@ fn main() {
 
     let data = event_loop.create_proxy();
     thread::spawn(move || {
-        let access = UserNotificationListener::Current()
-            .and_then(|l| l.RequestAccessAsync()?.get());
-        let _ = access;
+        // waiting for permission must not hold back the first reading
+        thread::spawn(|| {
+            let _ = UserNotificationListener::Current().and_then(|l| l.RequestAccessAsync()?.get());
+        });
         let mut sys = System::new();
+        let mut nets = Networks::new_with_refreshed_list();
+        let mut since = std::time::Instant::now();
         loop {
             sys.refresh_cpu_usage();
             sys.refresh_memory();
@@ -292,7 +340,12 @@ fn main() {
             })).collect();
             let mut p = SYSTEM_POWER_STATUS::default();
             let ok = unsafe { GetSystemPowerStatus(&mut p) }.is_ok();
+            nets.refresh();
+            let secs = since.elapsed().as_secs_f64().max(0.1);
+            since = std::time::Instant::now();
+            let (down, up) = nets.iter().fold((0, 0), |(a, b), (_, n)| (a + n.received(), b + n.transmitted()));
             let state = json!({
+                "speed": [down as f64 / secs, up as f64 / secs],
                 "cpu": sys.global_cpu_usage(),
                 "mem": [sys.used_memory(), sys.total_memory()],
                 "disks": disks,
@@ -313,18 +366,19 @@ fn main() {
     // The player has its own quick loop, so slow system checks never delay it.
     let player = event_loop.create_proxy();
     thread::spawn(move || {
-        let mut cache = (String::new(), Value::Null);
+        let Ok(manager) = Media::RequestAsync().and_then(|r| r.get()) else { return };
+        let mut cache = (String::new(), Value::Null, 0);
         let mut last = String::new();
         for tick in 0u32.. {
-            let now = media(&mut cache, tick).unwrap_or(Value::Null).to_string();
+            let now = media(&manager, &mut cache).unwrap_or(Value::Null).to_string();
             // only send changes (the cover is large), plus a refresh every few seconds
-            if now != last || tick % 12 == 0 {
+            if now != last || tick % 40 == 0 {
                 if player.send_event(format!("media:{now}")).is_err() {
                     break;
                 }
                 last = now;
             }
-            thread::sleep(Duration::from_millis(400));
+            thread::sleep(Duration::from_millis(120));
         }
     });
 
@@ -358,6 +412,24 @@ fn main() {
     let mut popup: Option<(wry::WebView, tao::window::Window)> = None;
     let mut settings: Option<(wry::WebView, tao::window::Window)> = None;
 
+    // Calendar every 5 minutes, graphics card every few seconds.
+    let feed = event_loop.create_proxy();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(3));
+        let mut has_gpu = true;
+        for tick in 0u64.. {
+            if tick % 100 == 0 {
+                send_calendar(&feed);
+            }
+            if has_gpu {
+                let gpu = extras::gpu();
+                has_gpu = gpu.is_some();
+                let _ = feed.send_event(format!("data:{}", json!({ "gpu": gpu })));
+            }
+            thread::sleep(Duration::from_secs(3));
+        }
+    });
+
     event_loop.run(move |event, target, flow| {
         *flow = ControlFlow::Wait;
         match event {
@@ -388,6 +460,13 @@ fn main() {
                     if on == "true" {
                         let _ = webview.focus();
                     }
+                } else if msg == "shelf:browse" {
+                    let picked = popups.clone();
+                    thread::spawn(move || {
+                        if let Some(files) = rfd::FileDialog::new().pick_files() {
+                            let _ = picked.send_event(format!("shelf:add:{}", json!(files)));
+                        }
+                    });
                 } else if let Some(cmd) = msg.strip_prefix("shelf:") {
                     let files = shelf::handle(cmd);
                     let _ = webview.evaluate_script(&format!("update({})", json!({ "shelf": files })));
@@ -402,6 +481,21 @@ fn main() {
                     unsafe {
                         SetThreadExecutionState(ES_CONTINUOUS | extra);
                     }
+                } else if let Some(status) = msg.strip_prefix("calstatus:") {
+                    if let Some((page, _)) = &settings {
+                        let _ = page.evaluate_script(&format!("said({})", json!(status)));
+                    }
+                } else if let Some(address) = msg.strip_prefix("gcal:") {
+                    extras::save_calendar(address);
+                    let feed = popups.clone();
+                    thread::spawn(move || send_calendar(&feed));
+                } else if let Some(index) = msg.strip_prefix("dragout:") {
+                    if let Some(path) = index.parse().ok().and_then(shelf::path) {
+                        let _ = extras::drag_out(hwnd, &path);
+                    }
+                } else if let Some(cmd) = msg.strip_prefix("pos:") {
+                    let edge = place::set(hwnd, scale, cmd);
+                    let _ = webview.evaluate_script(&format!("set_position('{edge}')"));
                 } else if msg == "settings:open" {
                     match &settings {
                         Some((_, w)) => w.set_focus(),

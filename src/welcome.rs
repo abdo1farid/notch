@@ -70,6 +70,7 @@ pub fn popup(target: &EventLoopWindowTarget<String>, proxy: EventLoopProxy<Strin
 pub fn settings(target: &EventLoopWindowTarget<String>, proxy: EventLoopProxy<String>, browser_args: &str) -> Option<(WebView, Window)> {
     let window = WindowBuilder::new()
         .with_title("Notch settings")
+        .with_theme(Some(tao::window::Theme::Dark))
         .with_inner_size(LogicalSize::new(680.0, 440.0))
         .with_resizable(false)
         .build(target)

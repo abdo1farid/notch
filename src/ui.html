@@ -26,9 +26,9 @@ nav button.on span{display:block}nav button.on svg{filter:drop-shadow(0 0 5px #f
 .open #full{opacity:1;filter:none;transform:none;transition-delay:.1s}
 button{border:0;color:inherit;font:inherit;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.3,2,.4,1),background .2s}
 button:active{transform:scale(.88)}
-nav{position:relative;display:grid;grid-template-columns:repeat(10,1fr);border-radius:22px;padding:4px;background:#0003}
+nav{position:relative;display:grid;grid-template-columns:repeat(9,1fr);border-radius:22px;padding:4px;background:#0003}
 nav button{height:34px;z-index:1;opacity:.6}nav button.on{opacity:1}
-#lens{--i:1;position:absolute;top:-4px;height:50px;width:calc((100% - 8px)/10 + 22px);left:calc(4px + var(--i)*(100% - 8px)/10 - 11px);border-radius:24px;
+#lens{--i:1;position:absolute;top:-4px;height:50px;width:calc((100% - 8px)/9 + 22px);left:calc(4px + var(--i)*(100% - 8px)/9 - 11px);border-radius:24px;
  transition:left .5s cubic-bezier(.3,1.35,.4,1),transform .3s cubic-bezier(.3,1.8,.4,1)}
 #lens.glass{z-index:2;pointer-events:none;background:#ffffff08;backdrop-filter:url(#bend) brightness(1.2);
  box-shadow:inset 0 1px 0 #ffffffc0,inset 0 -1px 0 #ffffff70,inset 0 0 0 1px #ffffff30,inset 0 0 12px #ffffff20,0 4px 12px #0009;transition:left .55s cubic-bezier(.3,1.25,.4,1),transform .35s,background .25s}
@@ -138,15 +138,27 @@ main.swap{animation:in .35s ease-out}
  background:linear-gradient(135deg,#fff 0%,#ffffff30 22%,#ffffff08 50%,#ffffff30 76%,#fff 100%);
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 #n{box-shadow:inset 0 10px 14px -10px #ffffffb0,inset 0 -12px 16px -12px #ffffff80,inset 14px 0 18px -16px #8fe6ff,inset -14px 0 18px -16px #ffabdf,inset 0 0 24px #ffffff14,0 6px 16px #0008!important}
+#songbg{position:absolute;inset:-30px;z-index:-1;display:none;background-size:cover;background-position:center;filter:blur(16px);pointer-events:none}
+.mp .cover{width:68px;height:68px}#seek{margin-top:10px}
+.deck{position:relative;display:flex;justify-content:center;align-items:center;gap:20px;margin-top:4px}
+.pb{width:38px;height:38px;border-radius:50%}.pb svg{width:22px;height:22px;fill:currentColor;stroke-width:1.5}
+.pb.big{width:46px;height:46px;background:#fff;color:#111}
+.deck .vol{position:absolute;right:0;width:110px;margin:0;padding:0}
+#tring{--p:0;width:92px;height:92px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:22px;background:radial-gradient(#1b1e2b 62%,#0000 63%),conic-gradient(var(--accent,#0a84ff) calc(var(--p)*1%),#ffffff20 0)}
+#task::placeholder,.field::placeholder{color:#ffffffc0}
+.al{align-items:flex-start;cursor:pointer}.al>div{flex:1;min-width:0}.al p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.75}.al.open p{white-space:normal}.al small{opacity:.6}
+.sl output{position:absolute;right:10px;top:6px;font-size:11px;pointer-events:none;text-shadow:0 1px 3px #000}
+.sl input::-webkit-slider-thumb{background:#fff!important;border-radius:4px}
 </style>
 <svg width="0" height="0" style="position:absolute" color-interpolation-filters="sRGB"><filter id="bend" x="0" y="0" width="100%" height="100%"><feImage id="map" result="map" preserveAspectRatio="none" width="72" height="50"/><feDisplacementMap in="SourceGraphic" in2="map" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="bubble"></div>
 <div id="menu"><button data-menu="settings:open">Settings</button><button data-menu="quit">Quit Notch</button></div>
 <div id="n">
+ <div id="songbg"></div>
  <div id="wall"></div>
  <div id="pill"><b id="clock"></b><div id="info"></div><div id="bat"></div></div>
  <div id="full"><nav><i id="lens" class="glass"></i></nav><main></main><div id="todo"><input id="task" maxlength="80" placeholder="Add a task and press Enter"><div id="tasks"></div></div><div id="remind"><input class="field" id="rtext" maxlength="80" placeholder="Remind me to…">
-<div class="row"><button class="chip glass" data-in="5">in 5 min</button><button class="chip glass" data-in="15">in 15 min</button><button class="chip glass" data-in="30">in 30 min</button><button class="chip glass" data-in="60">in 60 min</button><button class="chip glass" id="own">Choose my own</button></div>
+<div class="row"><button class="chip glass" data-in="5">in 5 min</button><button class="chip glass" data-in="15">in 15 min</button><button class="chip glass" data-in="30">in 30 min</button><button class="chip glass" data-in="60">in 1 hour</button><button class="chip glass" id="own">Choose my own</button></div>
 <div class="row" id="custom" style="display:none"><input class="field" id="rmin" type="number" min="1" placeholder="Minutes"><button class="chip glass" id="bymin">Set</button><span class="dim">or at</span><input class="field" id="rat" type="time"><button class="chip glass" id="byat">Set</button></div>
 <div id="rlist"></div></div></div>
 </div>
@@ -277,13 +289,44 @@ const tabs={
  Controls:()=>{const r=d.radios||{};
   const card=(on,ic,title,sub,toggle,open)=>`<div class="qc ${on?'on':''}"><button class="dot" data-cmd="${toggle}" aria-label="${title}">${icon(ic)}</button><button class="txt" data-cmd="${open}"><b>${title}</b><span>${esc(sub)}</span></button></div>`;
   const tile=(c,ic,l,on)=>`<button class="qt ${on?'on':''}" data-cmd="${c}">${icon(ic)}<span>${l}</span></button>`;
-  const slider=(k,ic)=>`<label class="sl">${icon(ic)}<input type="range" min="0" max="100" data-slide="${k}" aria-label="${k}"></label>`;
+  const slider=(k,ic)=>`<label class="sl">${icon(ic)}<input type="range" min="0" max="100" data-slide="${k}" aria-label="${k}"><output></output></label>`;
   return `${d.update?`<div class="row"><button class="chip glass on" data-cmd="update">Update to ${esc(d.update)}</button></div>`:''}${d.updateError?`<div class="dim">Update failed: ${esc(d.updateError)}</div>`:''}
-  <div class="qtop"><div class="qleft"><div class="qcs">${card(r.wifi,'wifi','Wi-Fi',r.wifi?d.net||'On':'Off','wifi','network')}${card(r.bt,'bt','Bluetooth',r.bt?'On':'Off','bt','bluetooth')}${card(true,'sound','Sound',d.vol==null?'Settings':'Volume mixer','sound','sound')}${card(false,'batterysaver','Power',d.battery==null?'Plugged in':d.charging?'Charging':'On battery','batterysaver','powersleep')}</div>
+  <div class="qtop"><div class="qleft"><div class="qcs">${card(r.wifi,'wifi','Wi-Fi',r.wifi?d.net||'On':'Off','wifi','network')}${card(r.bt,'bt','Bluetooth',r.bt?'On':'Off','bt','bluetooth')}${card(true,'sound','Sound',d.vol==null?'Settings':'Volume mixer','sound','sound')}${card(false,'batterysaver','Power',d.battery==null?'Plugged in':d.battery>=100?'Full':d.charging?'Charging':'On battery','batterysaver','powersleep')}</div>
   ${d.bright==null?'':slider('bright','awake')}${slider('vol','sound')}</div><div class="qts">${tile('focusmode','Alerts','Focus')}${tile('dark','nightlight','Dark mode',d.dark)}${tile('shot','shot','Screenshot')}${tile('nightlight','awake','Night light')}</div></div>
-  <div class="qbottom">${tile('cast','display','Cast')}${tile('lock','lock','Lock PC')}${tile('awake','batterysaver','Keep awake',awake)}${tile('tasks','tasks','Tasks')}</div>
-  <div class="row"><button class="chip glass" data-cmd="quit">Quit notch</button></div>`}
+  <div class="qbottom">${tile('cast','display','Cast')}${tile('lock','lock','Lock PC')}${tile('awake','cup','Keep awake',awake)}${tile('tasks','tasks','Tasks')}</div>
+  `}
 };
+// ---- tab redesigns ----
+delete tabs.Time; tab='Calendar';
+P.cup='M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3';
+const solid={play:'M8 5v14l11-7z',pause:'M7 5h3v14H7zM14 5h3v14h-3z',next:'M5 5l10 7-10 7zM17 5h2v14h-2z',prev:'M19 5L9 12l10 7zM5 5h2v14H5z'};
+tabs.Music=()=>{const m=d.media;if(!m)return `<div class="art">${icon('Music')}</div><div class="dim">Nothing is playing.</div>`;
+  const b=(c,k,x='')=>`<button class="pb ${x}" data-cmd="${c}" aria-label="${c}"><svg viewBox="0 0 24 24"><path d="${solid[k]}"/></svg></button>`;
+  const app=['Spotify','Chrome','Edge','Firefox'].find(a=>(m.app||'').toLowerCase().includes(a.toLowerCase()));
+  return `<div class="mp"><div class="cover">${m.art?`<img src="${m.art}">`:icon('Music')}</div><div class="meta"><b>${esc(m.title)}</b><span class="who">${esc(m.artist)}</span><div>${[m.album,app].filter(Boolean).map(t=>`<i>${esc(t)}</i>`).join('')}</div></div></div>
+  <div id="seek" class="${m.playing?'live-wave':''}"><div class="rest"></div><div id="played"><svg viewBox="0 0 500 14" width="500" height="14"><path d="M-16 7${' q4 -5 8 0 t8 0'.repeat(34)}"/></svg></div><i id="thumb"></i></div>
+  <div class="line times"><span id="pos"></span><span id="rem"></span></div>
+  <div class="deck">${b('prev','prev')}${b('play',m.playing?'pause':'play','big')}${b('next','next')}<label class="vol">${icon('sound')}<input type="range" min="0" max="100" data-slide="vol" aria-label="Volume"></label></div>`};
+tabs.Timer=()=>{const c=(a,l)=>`<button class="chip glass" ${a}>${l}</button>`;
+  return `<div id="tring"><b id="count"></b></div><div class="row">${[5,15,25,50].map(v=>c(`data-min="${v}"`,v+' min')).join('')}</div>
+  <div class="row">${total?c('data-min="pause"',paused?'Resume':'Pause')+c('data-min="0"','Reset'):`<input class="field" id="tmin" type="number" min="1" placeholder="Minutes" style="width:100px">${c('id="tgo"','Start')}`}</div>`};
+tabs.System=()=>{if(!d.mem)return'';const gb=b=>(b/2**30).toFixed(0);
+  const g=(name,p,sub)=>`<div class="card glass"><div class="ring" style="--p:${p};--c:${p>90?'#ff453a':p>=75?'#ff9f0a':'#30d158'}">${Math.round(p)}%</div><b>${esc(name)}</b><div class="dim" style="font-size:11px">${sub}</div></div>`;
+  return `<div class="cards" style="overflow:auto">${g('Processor',d.cpu,'in use')}${g('Memory',d.mem[0]/d.mem[1]*100,`${gb(d.mem[0])} of ${gb(d.mem[1])} GB`)}${d.disks.map(k=>g('Disk '+k.name.replace(/\\$/,''),k.used/k.total*100,`${gb(k.total-k.used)} GB free`)).join('')}</div>`};
+const openNotes=new Set();
+tabs.Alerts=()=>!d.notes?'<div class="row dim">Allow notification access in Windows Settings.</div>':!d.notes.length?'<div class="row dim">No notifications</div>':
+  `<button class="chip glass" data-cmd="clearnotes">Clear all</button>`+d.notes.map(x=>`<div class="note glass al ${openNotes.has(x.id)?'open':''}" data-note="${x.id}">${icon('Alerts')}<div><b>${esc(x.app)}</b> <small>${x.time?new Date(x.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</small><p>${esc(x.text)}</p></div><button data-cmd="dismiss:${x.id}" aria-label="Dismiss">${icon('x')}</button></div>`).join('');
+const shelfTab=tabs.Files;
+tabs.Files=()=>`<button class="chip glass" data-cmd="shelf:browse">Browse files</button>`+shelfTab();
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('button'), note=e.target.closest('[data-note]');
+  if(note&&!b){const id=+note.dataset.note;openNotes.has(id)?openNotes.delete(id):openNotes.add(id);render()}
+  const c=b?.dataset.cmd||'';
+  if(c==='clearnotes')d.notes=[]; else if(c.startsWith('dismiss:'))d.notes=d.notes.filter(x=>x.id!=c.slice(8));
+  if(b?.id==='tgo'&&+$('#tmin').value>0){timer($('#tmin').value);render()}
+  if(e.target.id==='tmin'){send('focus:true');setTimeout(()=>e.target.focus(),50)}
+  if(b?.dataset.tab==='Todo')setTimeout(()=>{send('focus:true');$('#task').focus()},80);
+},true);
 const names=Object.keys(tabs);
 $('nav').insertAdjacentHTML('beforeend',names.map(k=>`<button data-tab="${k}" title="${k}" aria-label="${k}">${icon(k)}<span>${k}</span></button>`).join(''));
 function set(el,h){if(el._h!==h)el.innerHTML=el._h=h}
@@ -300,7 +343,8 @@ function render(){
   if(tab==='Music'&&d.media&&$('#seek')){const p=position(),pct=(d.media.len?p/d.media.len*100:0)+'%';
     $('#played').style.width=pct;$('#seek').style.setProperty('--p',pct);$('#thumb').style.left=pct;$('#pos').textContent=mmss(p);$('#rem').textContent='-'+mmss(Math.max(0,d.media.len-p))}
   // sliders are filled in here so a refresh never interrupts a drag
-  document.querySelectorAll('[data-slide]').forEach(x=>{if(x!==sliding){x.value=d[x.dataset.slide]??50}x.style.setProperty('--v',x.value+'%')});
+  document.querySelectorAll('[data-slide]').forEach(x=>{if(x!==sliding){x.value=d[x.dataset.slide]??50}x.style.setProperty('--v',x.value+'%');const o=x.parentElement.querySelector('output');if(o)o.textContent=x.value+'%'});
+  $('#tring')?.style.setProperty('--p',total?left()/total*100:0);
   if($('#count'))$('#count').textContent=mmss(left());
   $('#clock').textContent=time();
   const bubble=$('#bubble');
@@ -309,12 +353,17 @@ function render(){
   set($('#info'),d.media?.playing?`${d.media.art?`<img class="mini" src="${d.media.art}">`:''}<span>${esc(d.media.title)}</span>${eq}`:total?`${icon('Timer')}<span>${mmss(left())}</span>`:d.update?'<span>Update available</span>':'');
   set($('#bat'),battery());
 }
+// upright on the left and right edges, so the clickable area differs there
+function sideKey(open,pop,w,h){
+  if(!['left','right'].includes(document.body.dataset.at))return w+','+h;
+  return open?'570,'+(h+20):(pop?440:70)+',300';
+}
 function size(){
   const open=n.classList.contains('open'), live=!open&&!!(total||d.update||d.media?.playing);
   n.classList.toggle('live',live);
   const tall=open&&tab==='Controls'&&!ask;
   n.classList.toggle('tall',tall);n.classList.toggle('dimless',d.bright==null);
-  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?(tall?(d.bright==null?378:414):338):pop?134:58, key=w+','+h;
+  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?(tall?(d.bright==null?378:414):338):pop?134:58, key=sideKey(open,pop,w,h);
   if(key===last)return;
   const grow=!last||w>=+last.split(',')[0];
   last=key; clearTimeout(shrink);
@@ -332,7 +381,7 @@ document.onpointerdown=e=>{const b=e.target.closest('button');if(!b)return;
   else if(t&&t!==tab){tab=t;const el=$('main');el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}
   else if(m)month+=+m; else if(cmd){send(cmd);
     // flip the button right away, and give the player a moment to catch up
-    if(cmd==='play'&&d.media){position();d.media.playing=!d.media.playing;hold=Date.now()+1500}}
+    if(cmd==='play'&&d.media){position();d.media.playing=!d.media.playing;hold=Date.now()+600}}
   render()};
 function update(state){
   // a new version opens the notch and asks
@@ -412,7 +461,7 @@ document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-cmd=dark]
 let reminders=[];
 const clock=at=>new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 function drawReminders(){
-  $('#rlist').innerHTML=reminders.map((r,i)=>`<div class="note glass"><span class="name">${esc(r.text)}</span><span class="dim">${clock(r.at)}</span><button data-forget="${i}" aria-label="Delete">${icon('x')}</button></div>`).join('');
+  $('#rlist').innerHTML=reminders.map((r,i)=>`<div class="note glass"><span class="name">${esc(r.text)}</span><span class="dim">${clock(r.at)}</span><button data-forget="${i}" aria-label="Delete">${icon('x')}</button></div>`).join('')||'<div class="row dim">No reminders yet</div>';
 }
 const saveReminders=()=>{reminders.sort((a,b)=>a.at-b.at);drawReminders();send('remind:save:'+JSON.stringify(reminders))};
 function load_remind(saved){reminders=saved;drawReminders()}
@@ -459,9 +508,152 @@ document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))hideMenu
 document.addEventListener('pointerdown',e=>{const bar=e.target.closest('#seek');if(!bar||!d.media?.len)return;
   const r=bar.getBoundingClientRect(), secs=Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*d.media.len);
   position();base=cur=secs;seenAt=Date.now();send('seek:'+secs);render()});
+// the song's cover fills the notch, unless you picked your own photo
+const plainMedia=onMedia;
+onMedia=m=>{plainMedia(m);const art=!theme.wall&&d.media?.art, el=$('#songbg');
+  el.style.display=art?'block':'none';
+  if(art&&el.dataset.art!==art){el.dataset.art=art;el.style.backgroundImage=`linear-gradient(#0009,#0009),url("${art}")`}};
 // the timer keeps its own clock, so it runs even between system updates
 setInterval(()=>{
   if(total&&!paused&&!left()){total=ends=0;chime();notify({app:'Timer',text:'Time is up'})}
   render();size();
 },250);
 </script>
+<style>
+#n{z-index:5;display:flex;flex-direction:column}#n>#pill,#n>#full{flex:none}
+body[data-at=bottom] #n{top:auto;bottom:8px;flex-direction:column-reverse}
+body[data-at=left] #n,body[data-at=right] #n{top:50%;transform:translateY(-50%)}
+body[data-at=left] #n{left:8px}body[data-at=right] #n{left:auto;right:8px}
+body:is([data-at=left],[data-at=right]) #n:not(.open){width:46px;height:250px;border-radius:23px}
+body:is([data-at=left],[data-at=right]) #n:not(.open) #pill{height:250px;flex-direction:column;justify-content:center;gap:16px;padding:0}
+body:is([data-at=left],[data-at=right]) #n:not(.open) :is(#clock,#bat){flex:none;font-size:11px;writing-mode:vertical-rl}
+body:is([data-at=left],[data-at=right]) #n:not(.open) #info span:not(.eq){display:none}
+body[data-at=bottom] #bubble{top:auto;bottom:56px}body:is([data-at=left],[data-at=right]) #bubble{top:12px}
+/* player */
+.pl{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;text-align:left}.pl img{width:96px;height:96px;border-radius:18px;box-shadow:0 8px 18px #0008}
+.pl b{font-size:19px;display:block}.pl .who{opacity:.75;display:block;margin:2px 0 8px}.pl i{font-style:normal;font-size:11px;padding:3px 9px;border-radius:10px;background:#ffffff22;margin-right:6px}
+#seek{margin-top:8px}
+.ctl{display:grid;grid-template-columns:120px 1fr 120px;align-items:center;height:48px}
+.keys2{display:flex;justify-content:center;align-items:center;gap:12px}
+.k{width:36px;height:36px;padding:0;border-radius:50%;display:grid;place-items:center}.k svg{width:20px;height:20px}.k.f svg{fill:currentColor}
+.k.go{width:46px;height:46px;background:#fff;color:#111}.k.act{color:var(--accent,#3ea0ff);background:#ffffff20}
+.ctl .vol{grid-column:3;margin:0;padding:0}
+/* calendar */
+.cv{display:grid;grid-template-columns:1fr 210px;gap:16px;text-align:left}.now{font-size:40px;font-weight:200;display:block;text-align:left;white-space:nowrap}
+.ev{display:flex;gap:8px;padding:6px 10px;border-radius:12px;background:#ffffff14;margin-top:6px;font-size:12px}.ev b{color:#8ab4ff}
+.av{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-style:normal;flex:none}
+/* today's dot: a true circle, centred on its number */
+.cal span{width:22px;height:22px;line-height:1;margin:0 auto;display:grid;place-items:center}
+.cv{margin-top:10px}
+/* system: smaller cards so the chips clear the bottom edge */
+.card{padding:9px 6px}.ring{width:70px;height:70px;margin-bottom:6px;font-size:16px}
+.cards+.row{margin:10px 0 12px}
+/* controls: no empty strip underneath */
+#n.open.tall{height:350px}.tall main{height:236px}
+#n.open.tall.dimless{height:314px}.tall.dimless main{height:200px}
+/* upright layout for the left and right edges */
+#vp{display:none}
+body:is([data-at=left],[data-at=right]) #n:not(.open){height:230px}
+body:is([data-at=left],[data-at=right]) #n:not(.open) #pill{display:none}
+body:is([data-at=left],[data-at=right]) #n:not(.open) #vp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;height:100%;font-variant-numeric:tabular-nums}
+#vp .t{font-weight:700;font-size:15px;line-height:.95;text-align:center}
+#vp img{width:30px;height:30px;border-radius:9px}
+#vp .b{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600}
+body:is([data-at=left],[data-at=right]) #n:not(.open) #full{display:none}
+body[data-at=left] #bubble{top:183px;left:62px;transform:none}body[data-at=right] #bubble{top:183px;left:auto;right:62px;transform:none}
+body[data-at=bottom] #bubble{bottom:56px}
+.cv .now{margin-top:18px}
+</style>
+<script>
+P.shuffle='M3 6h4l10 12h4M3 18h4l3-4M14 9l3-3h4M18 3l3 3-3 3M18 15l3 3-3 3';P.repeat='M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3';
+tabs.Music=()=>{const m=d.media;if(!m)return '<div class="row dim">Nothing is playing. Press Stop music again to start.</div>';
+  const k=(c,svg,x='',label=c)=>`<button class="k ${x}" data-cmd="${c}" aria-label="${label}">${svg}</button>`, f=n=>`<svg viewBox="0 0 24 24"><path d="${solid[n]}"/></svg>`;
+  return `<div class="pl"><img src="${m.art}" alt="Album cover"><div><b>${esc(m.title)}</b><span class="who">${esc(m.artist)}</span><i>${esc(m.album)}</i><i>${esc(m.app)}</i></div></div>
+  <div id="seek" class="${m.playing?'live-wave':''}"><div class="rest"></div><div id="played"><svg viewBox="0 0 500 14" width="500" height="14"><path d="M-16 7${' q4 -5 8 0 t8 0'.repeat(34)}"/></svg></div><i id="thumb"></i></div>
+  <div class="line times"><span id="pos"></span><span id="rem"></span></div>
+  <div class="ctl"><span></span><div class="keys2">${k('shuffle',icon('shuffle'),m.shuffle?'act':'')}${k('prev',f('prev'),'f')}${k('play',f(m.playing?'pause':'play'),'f go')}${k('next',f('next'),'f')}${k('repeat',icon('repeat'),m.repeat?'act':'')}</div><label class="vol">${icon('sound')}<input type="range" min="0" max="100" data-slide="vol" aria-label="Volume"></label></div>`};
+const month_=tabs.Calendar;
+tabs.Calendar=()=>`<div class="cv"><div><span class="now">${time()}</span><span class="dim">${new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})}</span></div><div>${month_()}</div></div>`;
+const sys_=tabs.System, speed=b=>b>1e6?(b/1e6).toFixed(1)+' MB/s':Math.round(b/1e3)+' KB/s';
+tabs.System=()=>sys_()+(d.speed?`<div class="row"><span class="chip glass">↓ ${speed(d.speed[0])}</span><span class="chip glass">↑ ${speed(d.speed[1])}</span></div>`:'');
+const al_=tabs.Alerts, hue={Outlook:'#0a64d8',Discord:'#5865f2',Gmail:'#ea4335',WhatsApp:'#25d366',Calendar:'#4285f4'};
+tabs.Alerts=()=>al_().replace(/(data-note="(\d+)">)<svg.*?<\/svg>/g,(x,a,id)=>{const app=d.notes.find(n=>n.id==id).app;return `${a}<i class="av" style="background:${hue[app]||'#777'}">${app[0]}</i>`});
+const media_=onMedia;
+onMedia=m=>{media_(m);$('#songbg').style.display=m?.playing&&!theme.wall?'block':'none'};
+function set_position(at){document.body.dataset.at=at;last='';size()}
+n.insertAdjacentHTML('beforeend','<div id="vp"></div>');
+setInterval(()=>{const now=new Date(), two=v=>String(v).padStart(2,'0'), m=d.media;
+  set($('#vp'),`<div class="t"><b>${two(now.getHours())}</b><i>:</i><b>${two(now.getMinutes())}</b></div>${m?.art?`<img src="${m.art}" alt="">`:''}${m?.playing?eq:''}<div class="b">${battery()}</div>`)},300);
+send('pos:load');
+</script>
+<script>
+// Google Calendar: read the iCal feed and work out the next events, repeats included
+function icsDate(v){const [,y,mo,day,h=0,mi=0,,z]=v.match(/(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d))?(Z)?/)||[];
+  return z?new Date(Date.UTC(y,mo-1,day,h,mi)):new Date(y,mo-1,day,h,mi)}
+function upcoming(ics,now=new Date(),days=60){
+  const events=ics.replace(/\r?\n[ \t]/g,'').split('BEGIN:VEVENT').slice(1).map(block=>{
+    const e={skip:[]};
+    for(const line of block.split('END:VEVENT')[0].split(/\r?\n/)){
+      const at=line.indexOf(':'), key=line.slice(0,at).split(';')[0], v=line.slice(at+1);
+      if(key==='DTSTART'){e.start=icsDate(v);e.allDay=!v.includes('T')}
+      else if(key==='EXDATE')e.skip.push(...v.split(',').map(x=>+icsDate(x)));
+      else if(key==='RECURRENCE-ID')e.replaces=+icsDate(v);
+      else if(['SUMMARY','RRULE','UID','STATUS'].includes(key))e[key]=v;
+    }
+    return e}).filter(e=>e.start);
+  for(const o of events)if(o.replaces)events.filter(e=>e.UID===o.UID&&e.RRULE).forEach(e=>e.skip.push(o.replaces));
+  const out=[], from=new Date(now);from.setHours(0,0,0,0);
+  const end=new Date(+from+days*864e5), codes=['SU','MO','TU','WE','TH','FR','SA'];
+  const add=(e,t)=>{if(e.STATUS!=='CANCELLED'&&t<end&&(e.allDay?t>=from:t>=now-36e5))out.push({title:(e.SUMMARY||'Busy').replace(/\\([,;])/g,'$1'),at:t,allDay:e.allDay})};
+  for(const e of events){
+    if(!e.RRULE){add(e,e.start);continue}
+    const r=Object.fromEntries(e.RRULE.split(';').map(p=>p.split('='))), every=+r.INTERVAL||1, until=r.UNTIL?icsDate(r.UNTIL):null;
+    const byDay=(r.BYDAY||codes[e.start.getDay()]).split(',');
+    let count=0;
+    // walk day by day from the first occurrence
+    for(let i=0,t=new Date(e.start);i<4000&&t<end;i++,t=new Date(e.start),t.setDate(t.getDate()+i)){
+      const s=e.start, week=Math.floor((i+(s.getDay()+6)%7)/7);
+      const nth=byDay[0].match(/^(-?\d)/);
+      const hit=r.FREQ==='DAILY'?i%every===0
+        :r.FREQ==='WEEKLY'?week%every===0&&byDay.includes(codes[t.getDay()])
+        :r.FREQ==='MONTHLY'?((t.getFullYear()-s.getFullYear())*12+t.getMonth()-s.getMonth())%every===0&&(nth&&r.BYDAY
+          ?codes[t.getDay()]===byDay[0].slice(-2)&&(+nth[1]>0?Math.ceil(t.getDate()/7)===+nth[1]:new Date(t.getFullYear(),t.getMonth(),t.getDate()+7).getMonth()!==t.getMonth())
+          :t.getDate()===s.getDate())
+        :(t.getFullYear()-s.getFullYear())%every===0&&t.getMonth()===s.getMonth()&&t.getDate()===s.getDate();
+      if(!hit)continue;
+      if((until&&t>until)||(r.COUNT&&++count>+r.COUNT))break;
+      if(!e.skip.includes(+t))add(e,t);
+    }
+  }
+  return out.sort((a,b)=>a.at-b.at);
+}
+let parsed='', events=[], parsedAt=0;
+const alerted=new Set();
+function agenda(){
+  if(d.ics&&(d.ics!==parsed||Date.now()-parsedAt>60000)){parsed=d.ics;parsedAt=Date.now();events=upcoming(d.ics)}
+  return d.ics?events:[];
+}
+const calendarView=tabs.Calendar;
+tabs.Calendar=()=>{
+  const list=agenda().slice(0,3).map(e=>`<div class="ev"><b>${e.at.toDateString()===new Date().toDateString()?'':e.at.toLocaleDateString([],{weekday:'short'})+' '}${e.allDay?'All day':e.at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</b><span>${esc(e.title)}</span></div>`).join('');
+  const note=d.calendarError||(!d.ics?'Right-click, Settings, to add Google Calendar':list?'':'No events in the next 60 days. Google Tasks are not included.');
+  return calendarView().replace('</span></div><div>',()=>`</span>${list}<div class="dim" style="font-size:11px;margin-top:6px">${esc(note)}</div></div><div>`);
+};
+// a bubble 10 minutes before a meeting
+setInterval(()=>{for(const e of agenda()){const wait=e.at-Date.now(), key=e.title+ +e.at;
+  if(!e.allDay&&wait>0&&wait<=6e5&&!alerted.has(key)){alerted.add(key);chime();notify({app:'Calendar',text:`${e.title} in ${Math.ceil(wait/6e4)} min`});break}}},15000);
+const systemView=tabs.System;
+tabs.System=()=>systemView()+(d.gpu?`<div class="row"><span class="chip glass">GPU ${d.gpu[0]}%</span><span class="chip glass">GPU ${d.gpu[1]} °C</span></div>`:'');
+// pull a file row with the mouse to drag it into another app
+let grab=null;
+document.addEventListener('pointerdown',e=>{const name=e.target.closest('.file .name');
+  grab=name?{x:e.clientX,y:e.clientY,i:[...document.querySelectorAll('.file')].indexOf(name.parentElement)}:null});
+document.addEventListener('pointermove',e=>{if(grab&&e.buttons===1&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)>6){send('dragout:'+grab.i);grab=null}});
+</script>
+<style>.ev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file .name{cursor:grab}</style>
+<style>
+#vp .t{display:flex;flex-direction:column;align-items:center;line-height:1;gap:6px}#vp .t i{font-style:normal;opacity:.7}
+body:is([data-at=left],[data-at=right]) #n:not(.open){top:calc(50% - 132px);transform:none;width:50px;height:264px;border-radius:25px}
+body:is([data-at=left],[data-at=right]) #n:not(.open) #vp{gap:12px;padding:16px 0}
+body:is([data-at=left],[data-at=right]) #n.open{top:50%;transform:translateY(-50%)}
+</style>

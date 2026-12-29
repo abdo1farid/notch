@@ -33,12 +33,12 @@ pub fn update(notch: HWND, scale: f64, revealed: &mut bool) {
 
         let mut mouse = POINT::default();
         let _ = GetCursorPos(&mut mouse);
-        let from_middle = (mouse.x - (m.left + m.right) / 2).abs() as f64;
+        let (depth, along) = crate::place::from_edge(mouse.x, mouse.y, m);
         if !full {
             *revealed = false;
-        } else if mouse.y <= m.top + 2 && from_middle < 220.0 * scale {
+        } else if depth <= 2.0 && along < 220.0 * scale {
             *revealed = true;
-        } else if from_middle > 310.0 * scale || (mouse.y - m.top) as f64 > 440.0 * scale {
+        } else if along > 310.0 * scale || depth > 580.0 * scale {
             *revealed = false; // the mouse moved away
         }
 
