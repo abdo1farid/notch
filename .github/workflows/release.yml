@@ -10,6 +10,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $t = Get-Content Cargo.toml -Raw
+          ([regex]'(?m)^version = "[^"]*"').Replace($t, "version = `"$v`"", 1) | Set-Content Cargo.toml
       - run: cargo build --release
       - uses: softprops/action-gh-release@v2
         with:

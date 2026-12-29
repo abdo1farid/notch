@@ -657,3 +657,7 @@ body:is([data-at=left],[data-at=right]) #n:not(.open){top:calc(50% - 132px);tran
 body:is([data-at=left],[data-at=right]) #n:not(.open) #vp{gap:12px;padding:16px 0}
 body:is([data-at=left],[data-at=right]) #n.open{top:50%;transform:translateY(-50%)}
 </style>
+<script>
+// opening the Calendar tab fetches the newest events
+document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-tab=Calendar]'))send('calrefresh')});
+</script>

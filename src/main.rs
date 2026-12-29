@@ -238,7 +238,7 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 fn send_calendar(proxy: &tao::event_loop::EventLoopProxy<String>) {
     let state = match extras::calendar() {
         Some(Ok(text)) => json!({ "ics": text, "calendarError": null }),
-        Some(Err(why)) => json!({ "ics": null, "calendarError": why }),
+        Some(Err(why)) => json!({ "calendarError": why }),
         None => json!({ "ics": null, "calendarError": null }),
     };
     let status = match (state["calendarError"].as_str(), state["ics"].as_str()) {
@@ -366,13 +366,12 @@ fn main() {
     // The player has its own quick loop, so slow system checks never delay it.
     let player = event_loop.create_proxy();
     thread::spawn(move || {
-        let Ok(manager) = Media::RequestAsync().and_then(|r| r.get()) else { return };
         let mut cache = (String::new(), Value::Null, 0);
         let mut last = String::new();
         for tick in 0u32.. {
-            let now = media(&manager, &mut cache).unwrap_or(Value::Null).to_string();
+            let now = Media::RequestAsync().and_then(|r| r.get()).and_then(|m| media(&m, &mut cache)).unwrap_or(Value::Null).to_string();
             // only send changes (the cover is large), plus a refresh every few seconds
-            if now != last || tick % 40 == 0 {
+            if now != last || tick % 10 == 0 {
                 if player.send_event(format!("media:{now}")).is_err() {
                     break;
                 }
@@ -418,7 +417,7 @@ fn main() {
         thread::sleep(Duration::from_secs(3));
         let mut has_gpu = true;
         for tick in 0u64.. {
-            if tick % 100 == 0 {
+            if tick % 10 == 0 {
                 send_calendar(&feed);
             }
             if has_gpu {
@@ -485,6 +484,9 @@ fn main() {
                     if let Some((page, _)) = &settings {
                         let _ = page.evaluate_script(&format!("said({})", json!(status)));
                     }
+                } else if msg == "calrefresh" {
+                    let feed = popups.clone();
+                    thread::spawn(move || send_calendar(&feed));
                 } else if let Some(address) = msg.strip_prefix("gcal:") {
                     extras::save_calendar(address);
                     let feed = popups.clone();
