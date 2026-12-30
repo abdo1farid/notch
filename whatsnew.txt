@@ -1,1 +1,28 @@
-So I've fixed some bugs like the constant update notification and the Google Calendar thing
+Smoother and lighter
+Real app logos on notifications
+A new memory cleaning animation
+The teleprompter starts from the bottom
+Script tab: a teleprompter for meetings and videos
+Hide the notch from screen sharing
+Memory cleaner on the System tab
+Fixes for the bottom, left and right positions
+Music reacts much faster
+A restyled Settings window
+Calendar shows 60 days and tells you if it connected
+Tidier notch on the left and right edges
+Google Calendar events and meeting reminders
+GPU usage and temperature (NVIDIA)
+Drag files out of the Files tab
+Put the notch on any edge of your screen (Settings)
+New player with shuffle and repeat
+The clock now sits next to the calendar
+Live download and upload speed
+The song cover becomes the notch background
+New player buttons, timer ring and clearer system rings
+Notifications can be expanded, dismissed or cleared
+A new music player with a wavy progress line, volume and seeking
+A Settings window with themes, What’s new and About
+Right-click the notch for Settings and Quit
+Remind me: get an alert in a few minutes or at a set time
+A to-do list, saved between restarts
+The notch hides over full-screen videos and games

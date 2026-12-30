@@ -26,9 +26,9 @@ nav button.on span{display:block}nav button.on svg{filter:drop-shadow(0 0 5px #f
 .open #full{opacity:1;filter:none;transform:none;transition-delay:.1s}
 button{border:0;color:inherit;font:inherit;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.3,2,.4,1),background .2s}
 button:active{transform:scale(.88)}
-nav{position:relative;display:grid;grid-template-columns:repeat(9,1fr);border-radius:22px;padding:4px;background:#0003}
+nav{position:relative;display:grid;grid-template-columns:repeat(10,1fr);border-radius:22px;padding:4px;background:#0003}
 nav button{height:34px;z-index:1;opacity:.6}nav button.on{opacity:1}
-#lens{--i:1;position:absolute;top:-4px;height:50px;width:calc((100% - 8px)/9 + 22px);left:calc(4px + var(--i)*(100% - 8px)/9 - 11px);border-radius:24px;
+#lens{--i:1;position:absolute;top:-4px;height:50px;width:calc((100% - 8px)/10 + 22px);left:calc(4px + var(--i)*(100% - 8px)/10 - 11px);border-radius:24px;
  transition:left .5s cubic-bezier(.3,1.35,.4,1),transform .3s cubic-bezier(.3,1.8,.4,1)}
 #lens.glass{z-index:2;pointer-events:none;background:#ffffff08;backdrop-filter:url(#bend) brightness(1.2);
  box-shadow:inset 0 1px 0 #ffffffc0,inset 0 -1px 0 #ffffff70,inset 0 0 0 1px #ffffff30,inset 0 0 12px #ffffff20,0 4px 12px #0009;transition:left .55s cubic-bezier(.3,1.25,.4,1),transform .35s,background .25s}
@@ -348,7 +348,7 @@ function render(){
   if($('#count'))$('#count').textContent=mmss(left());
   $('#clock').textContent=time();
   const bubble=$('#bubble');
-  if(toast)set(bubble,`${icon('Alerts')}<div><b>${esc(toast.app)}</b><span>${esc(toast.text)}</span></div>`);
+  if(toast)set(bubble,`${toast.logo?`<img src="${toast.logo}" alt="">`:icon('Alerts')}<div><b>${esc(toast.app)}</b><span>${esc(toast.text)}</span></div>`);
   bubble.classList.toggle('show',!!toast&&!n.classList.contains('open'));
   set($('#info'),d.media?.playing?`${d.media.art?`<img class="mini" src="${d.media.art}">`:''}<span>${esc(d.media.title)}</span>${eq}`:total?`${icon('Timer')}<span>${mmss(left())}</span>`:d.update?'<span>Update available</span>':'');
   set($('#bat'),battery());
@@ -358,19 +358,25 @@ function sideKey(open,pop,w,h){
   if(!['left','right'].includes(document.body.dataset.at))return w+','+h;
   return open?'570,'+(h+20):(pop?440:70)+',300';
 }
+// the clickable rectangle, measured from the page itself so it always matches what is drawn
+function rect(key){
+  const [w,h]=key.split(',').map(Number), at=document.body.dataset.at||'top', W=innerWidth, H=innerHeight;
+  const x=at==='left'?0:at==='right'?W-w:(W-w)/2, y=at==='bottom'?H-h:at==='top'?0:(H-h)/2;
+  return [x,y,x+w,y+h].map(Math.round).join(',');
+}
 function size(){
   const open=n.classList.contains('open'), live=!open&&!!(total||d.update||d.media?.playing);
   n.classList.toggle('live',live);
   const tall=open&&tab==='Controls'&&!ask;
   n.classList.toggle('tall',tall);n.classList.toggle('dimless',d.bright==null);
-  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?(tall?(d.bright==null?378:414):338):pop?134:58, key=sideKey(open,pop,w,h);
+  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?(window.short?252:tall?(d.bright==null?378:414):338):pop?134:58, key=sideKey(open,pop,w,h);
   if(key===last)return;
   const grow=!last||w>=+last.split(',')[0];
   last=key; clearTimeout(shrink);
-  shrink=setTimeout(()=>send('clip:'+key),grow?0:580);
+  shrink=setTimeout(()=>send('clip:'+rect(key)),grow?0:580);
 }
 n.onmouseenter=()=>{clearTimeout(leave);n.classList.add('open');size();render()};
-n.onmouseleave=()=>leave=setTimeout(()=>{if(ask||(document.activeElement?.tagName==='INPUT'&&document.activeElement.type!=='range'))return;n.classList.remove('open');size()},300);
+n.onmouseleave=()=>leave=setTimeout(()=>{if(window.reading||document.activeElement?.tagName==='TEXTAREA'||ask||(document.activeElement?.tagName==='INPUT'&&document.activeElement.type!=='range'))return;n.classList.remove('open');size()},300);
 n.onmousemove=e=>{const r=n.getBoundingClientRect();n.style.setProperty('--x',e.clientX-r.left+'px');n.style.setProperty('--y',e.clientY-r.top+'px')};
 document.onpointerdown=e=>{const b=e.target.closest('button');if(!b)return;
   const {tab:t,m,cmd,min}=b.dataset;
@@ -660,4 +666,123 @@ body:is([data-at=left],[data-at=right]) #n.open{top:50%;transform:translateY(-50
 <script>
 // opening the Calendar tab fetches the newest events
 document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-tab=Calendar]'))send('calrefresh')});
+</script>
+<style>
+#script{height:200px;margin-top:12px;display:none}
+#words{width:100%;height:150px;resize:none;border:0;outline:0;border-radius:18px;padding:12px 14px;color:#fff;font:inherit;background:#ffffff18;user-select:text}
+#words::placeholder{color:#ffffffc0}#read{display:none;height:150px;overflow:hidden;font-size:24px;line-height:1.45;text-align:center;white-space:pre-wrap;padding:0 10px}
+#script .row{margin-top:10px}#speed{width:120px}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:6px}
+</style>
+<script>
+// teleprompter: your script scrolls right under the camera
+P.Script='M6 3h9l4 4v14H6zM9 9h6M9 13h7M9 17h5';
+tabs.Script=()=>'';
+$('#full').insertAdjacentHTML('beforeend',`<div id="script"><textarea id="words" placeholder="Paste or type your script here"></textarea><div id="read"></div><div class="row"><button class="chip glass" id="go">Start</button><span class="dim">Speed</span><input type="range" id="speed" min="5" max="80" value="25"><button class="chip glass" id="ghost">Hide from screen share</button></div></div>`);
+names.push('Script');
+$('nav').insertAdjacentHTML('beforeend',`<button data-tab="Script" title="Script" aria-label="Script">${icon('Script')}<span>Script</span></button>`);
+let ghost=false, scrolled=0;
+window.reading=false;
+function captured(on){ghost=on;$('#ghost').classList.toggle('on',on);$('#ghost').textContent=on?'Hidden from sharing':'Hide from screen share';$('#ghostmenu').textContent=on?'Show in screen share':'Hide from screen share'}
+function load_script(text){$('#words').value=text}
+function setReading(on){window.reading=on;scrolled=0;$('#read').textContent=$('#words').value;$('#read').scrollTop=0;
+  $('#words').style.display=on?'none':'block';$('#read').style.display=on?'block':'none';$('#go').textContent=on?'Stop':'Start'}
+$('#go').onclick=()=>setReading(!window.reading&&!!$('#words').value.trim());
+$('#ghost').onclick=()=>send('capture:'+!ghost);
+$('#words').onpointerdown=()=>{send('focus:true');setTimeout(()=>$('#words').focus(),50)};
+$('#words').onchange=()=>send('script:save:'+JSON.stringify($('#words').value));
+$('#words').onblur=()=>send('focus:false');
+$('#read').onclick=()=>{window.paused=!window.paused};
+setInterval(()=>{if(window.reading&&!window.paused){scrolled+=$('#speed').value/25;$('#read').scrollTop=scrolled}},40);
+const paint_=render;
+render=()=>{paint_();const on=tab==='Script'&&!ask;$('#script').style.display=on?'block':'none';if(on)$('main').style.display='none'};
+$('#menu').insertAdjacentHTML('afterbegin','<button id="ghostmenu">Hide from screen share</button>');
+$('#ghostmenu').addEventListener('click',e=>{e.stopPropagation();send('capture:'+!ghost);$('#menu').style.display='none'});
+send('script:load');
+// memory cleaner on the System tab
+const sysView=tabs.System;
+tabs.System=()=>sysView()+'<div class="row"><button class="chip glass on" data-cmd="clean">Clean memory</button></div>';
+const update_=update;
+update=state=>{update_(state);if(state.cleaned!=null)cleaned(state.cleaned)};
+</script>
+<style>
+/* cheaper animation: no live blurs */
+#full{filter:none!important;transition:opacity .25s,transform .35s cubic-bezier(.3,1.2,.4,1)}
+#songbg{filter:none!important;inset:0!important}
+.swap{animation:slide .32s cubic-bezier(.2,.9,.3,1)!important}@keyframes slide{from{opacity:0;transform:translateY(10px) scale(.97)}}
+#n.open.short{height:224px}.short main,.short #remind{height:112px!important}
+/* teleprompter starts from the bottom */
+#read:before,#read:after{content:"";display:block;height:150px}
+#speed{appearance:none;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--accent,#0a84ff) var(--v,27%),#ffffff28 var(--v,27%))}
+#speed::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #000a}
+#spv{width:26px;font-size:12px;font-variant-numeric:tabular-nums}
+.drophome{height:100%;border:1.5px dashed #ffffff55;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.drophome svg{width:34px;height:34px;opacity:.7}
+.al img.av,#bubble img{width:32px;height:32px;border-radius:9px;object-fit:contain;flex:none}
+/* the bubble wears the notch's theme */
+#bubble{background:linear-gradient(165deg,hsl(var(--h1,225) var(--s,18%) 30%),hsl(var(--h2,232) var(--s,18%) 10%) 60%,hsl(var(--h2,232) var(--s,18%) 20%));background-size:cover;background-position:center}
+#cleaner{position:absolute;left:20px;right:20px;top:96px;bottom:14px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;animation:slide .35s}
+#cleaner.on{display:flex}
+#hole{position:relative;width:96px;height:96px;display:grid;place-items:center}
+#hole:before,#hole:after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0000,var(--accent,#0a84ff),#bf5af2,#0000 75%);-webkit-mask:radial-gradient(#0000 56%,#000 58%);animation:spin 1.1s linear infinite}
+#hole:after{inset:14px;animation-direction:reverse;animation-duration:.8s}
+#hole svg{width:30px;height:30px;animation:breathe 1s ease-in-out infinite alternate}
+#hole i{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff;animation:suck 1.2s ease-in infinite;opacity:0}
+.done #hole:before,.done #hole:after{animation:none;background:#30d158}.done #hole svg{animation:pop .5s cubic-bezier(.3,2,.4,1);color:#30d158}.done #hole i{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes breathe{to{transform:scale(1.2)}}@keyframes pop{from{transform:scale(.2)}}
+@keyframes suck{0%{transform:rotate(var(--r)) translateX(90px) scale(1.4);opacity:0}30%{opacity:.9}100%{transform:rotate(calc(var(--r) + 120deg)) translateX(0) scale(0);opacity:0}}
+</style>
+<script>
+// memory cleaner: the page is pulled into a void, then reports back
+$('#full').insertAdjacentHTML('beforeend',`<div id="cleaner"><div id="hole">${Array.from({length:10},(_,i)=>`<i style="--r:${i*36}deg;animation-delay:${-i*.12}s"></i>`).join('')}<span></span></div><b></b><div class="dim"></div></div>`);
+let cleaning=0, cleanTimer;
+function stage(icn,title,sub){$('#hole span').innerHTML=`<svg viewBox="0 0 24 24"><path d="${icn}"/></svg>`;$('#cleaner b').textContent=title;$('#cleaner .dim').textContent=sub}
+function cleaned(mb){
+  setTimeout(()=>{$('#cleaner').classList.add('done');stage('M5 13l4 4L19 7',mb?`${mb} MB freed`:'Already tidy',mb?'Idle memory was handed back':'There was nothing much to free');
+    cleanTimer=setTimeout(()=>{cleaning=0;render()},2600)},Math.max(0,1600-(Date.now()-cleaning)));
+}
+document.addEventListener('pointerdown',e=>{
+  if(e.target.closest('[data-cmd=clean]')){clearTimeout(cleanTimer);cleaning=Date.now();$('#cleaner').classList.remove('done');
+    stage('M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16l1 3 3 1-3 1-1 3','Cleaning memory…','Pulling idle memory into the void');render()}
+  else if(e.target.closest('[data-tab]'))cleaning=0});
+// app logos in the list
+const alertsView=tabs.Alerts;
+tabs.Alerts=()=>alertsView().replace(/(data-note="(\d+)">)<i class="av".*?<\/i>/g,(all,open,id)=>{const x=d.notes.find(y=>y.id==id);return x?.logo?`${open}<img class="av" src="${x.logo}" alt="">`:all});
+// an empty shelf is one big drop box
+const shelfView=tabs.Files;
+tabs.Files=()=>d.shelf?.length?shelfView():`<div class="drophome">${icon('Files')}<div class="dim">Drop files here to keep them handy</div><button class="chip glass on" data-cmd="shelf:browse">Browse files</button></div>`;
+// teleprompter speed
+$('#speed').insertAdjacentHTML('afterend','<span id="spv">25</span>');
+$('#speed').oninput=e=>{$('#spv').textContent=e.target.value;e.target.style.setProperty('--v',(e.target.value-5)/75*100+'%')};
+// a tiny picture stretched large is already blurred, with no filter to redraw
+let blurred='';
+function softCover(){const art=d.media?.art, el=$('#songbg');if(!art||art===blurred)return;blurred=art;
+  // covers fetched from the web can't be read by a canvas, so ask for a tiny one instead
+  if(!art.startsWith('data:')){el.style.backgroundImage=`linear-gradient(#0009,#0009),url("${art.replace('300x300','30x30')}")`;return}
+  const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(im,0,0,24,24);x.fillStyle='#0009';x.fillRect(0,0,24,24);
+    el.style.backgroundImage=`url(${c.toDataURL()})`};im.src=art}
+let shownTab='';
+const paintAll=render;
+render=()=>{
+  window.short=!ask&&((tab==='Remind'&&!reminders.length&&$('#custom').style.display==='none'));
+  n.classList.toggle('short',window.short&&n.classList.contains('open'));
+  paintAll();
+  const busy=!!cleaning&&tab==='System';$('#cleaner').classList.toggle('on',busy);if(busy)$('main').style.display='none';
+  softCover();
+  const b=$('#bubble');for(const v of ['--h1','--h2','--s'])b.style.setProperty(v,n.style.getPropertyValue(v));
+  b.style.backgroundImage=$('#songbg').style.display==='block'?$('#songbg').style.backgroundImage:'';
+  if(tab!==shownTab){shownTab=tab;for(const el of [$('main'),$('#todo'),$('#remind'),$('#script')]){el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}}
+  size();
+};
+</script>
+<script>
+// one broken part must not stop the rest, and problems are shown instead of hidden
+let lastData=0, problem='';
+const report=(where,e)=>{problem=where+': '+(e?.message||e)};
+const rawAgenda=agenda; agenda=()=>{try{return rawAgenda()}catch(e){report('calendar',e);return []}};
+const rawRender=render; render=()=>{try{rawRender()}catch(e){report('screen',e)}if(problem)$('#info').textContent=problem};
+const rawUpdate=update; update=s=>{lastData=Date.now();try{rawUpdate(s)}catch(e){report('data',e);render()}};
+const rawMedia=onMedia; onMedia=m=>{try{rawMedia(m)}catch(e){report('music',e);render()}};
+setTimeout(()=>setInterval(()=>{if(Date.now()-lastData>12000){problem='No data from the app';render()}else if(problem==='No data from the app'){problem='';render()}},2000),12000);
+window.onerror=m=>{report('script',m);const el=document.getElementById('info');if(el)el.textContent=problem};
 </script>

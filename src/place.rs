@@ -3,7 +3,7 @@ use std::{env, fs, path::PathBuf, sync::atomic::{AtomicU8, Ordering}};
 use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
-    UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOSIZE},
+    UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE},
 };
 
 const NAMES: [&str; 4] = ["top", "bottom", "left", "right"];
@@ -36,7 +36,8 @@ pub fn set(hwnd: HWND, scale: f64, cmd: &str) -> &'static str {
                 3 => (m.right - w, cy),
                 _ => (cx, m.top),
             };
-            let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h + 1, SWP_NOACTIVATE);
+            let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
         }
     }
     NAMES[edge]

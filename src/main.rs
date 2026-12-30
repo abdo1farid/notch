@@ -5,6 +5,7 @@ mod fullscreen;
 mod extras;
 mod place;
 mod shelf;
+mod tools;
 mod system;
 mod welcome;
 mod update;
@@ -359,7 +360,7 @@ fn main() {
             if data.send_event(format!("data:{state}")).is_err() {
                 break;
             }
-            thread::sleep(Duration::from_secs(1));
+            thread::sleep(Duration::from_secs(2));
         }
     });
 
@@ -377,7 +378,7 @@ fn main() {
                 }
                 last = now;
             }
-            thread::sleep(Duration::from_millis(120));
+            thread::sleep(Duration::from_millis(250));
         }
     });
 
@@ -394,7 +395,7 @@ fn main() {
     let ticker = event_loop.create_proxy();
     thread::spawn(move || {
         while ticker.send_event("tick".into()).is_ok() {
-            thread::sleep(Duration::from_millis(150));
+            thread::sleep(Duration::from_millis(300));
         }
     });
     let mut revealed = false;
@@ -441,7 +442,12 @@ fn main() {
                 } else if let Some(size) = msg.strip_prefix("clip:") {
                     let v: Vec<f64> = size.split(',').filter_map(|n| n.parse().ok()).collect();
                     if v.len() == 2 { clip(v[0], v[1]); }
-                } else if let Some((kind, cmd)) = msg.split_once(':').filter(|(k, _)| matches!(*k, "theme" | "todo" | "remind")) {
+                    // exact rectangle measured by the page
+                    if v.len() == 4 {
+                        let px = |n: f64| (n * scale).round() as i32;
+                        unsafe { SetWindowRgn(hwnd, CreateRectRgn(px(v[0]), px(v[1]), px(v[2]), px(v[3])), true); }
+                    }
+                } else if let Some((kind, cmd)) = msg.split_once(':').filter(|(k, _)| matches!(*k, "theme" | "todo" | "remind" | "script")) {
                     let dir = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("Notch");
                     let file = dir.join(format!("{kind}.json"));
                     if let Some(saved) = cmd.strip_prefix("save:") {
@@ -484,6 +490,14 @@ fn main() {
                     if let Some((page, _)) = &settings {
                         let _ = page.evaluate_script(&format!("said({})", json!(status)));
                     }
+                } else if let Some(on) = msg.strip_prefix("capture:") {
+                    let ok = tools::hide_from_capture(hwnd, on == "true");
+                    let _ = webview.evaluate_script(&format!("captured({})", ok && on == "true"));
+                } else if msg == "clean" {
+                    let done = popups.clone();
+                    thread::spawn(move || {
+                        let _ = done.send_event(format!("data:{}", json!({ "cleaned": tools::clean_memory() })));
+                    });
                 } else if msg == "calrefresh" {
                     let feed = popups.clone();
                     thread::spawn(move || send_calendar(&feed));
