@@ -3,6 +3,8 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod fullscreen;
 mod extras;
+mod icon;
+mod log;
 mod place;
 mod shelf;
 mod tools;
@@ -70,7 +72,7 @@ fn media(manager: &Media, cache: &mut (String, Value, u32)) -> windows::core::Re
     }
     cache.2 = cache.2.saturating_add(1);
     // right away, then a few more times in case the player is late with the picture
-    if [1, 4, 10, 25, 50].contains(&cache.2) {
+    if [2, 5, 11, 26, 51].contains(&cache.2) {
         cache.1 = match p.Thumbnail().and_then(artwork) {
             Ok(src) => json!({ "src": src }),
             Err(e) => json!({ "err": format!("{:?} {}", e.code(), e.message()) }),
@@ -105,7 +107,7 @@ fn notifications() -> windows::core::Result<Vec<Value>> {
                 text.push(t.Text()?.to_string());
             }
             let time = n.CreationTime()?.UniversalTime / 10_000 - 11_644_473_600_000;
-            Ok(json!({ "time": time, "id": n.Id()?, "app": app, "text": text.join(" – ") }))
+            Ok(json!({ "time": time, "id": n.Id()?, "aumid": n.AppInfo().and_then(|a| a.AppUserModelId()).map(|s| s.to_string()).ok(), "app": app, "text": text.join(" – ") }))
         };
         if let Ok(v) = read() {
             out.push(v);
@@ -251,7 +253,50 @@ fn send_calendar(proxy: &tao::event_loop::EventLoopProxy<String>) {
     let _ = proxy.send_event(format!("calstatus:{status}"));
 }
 
+fn every(proxy: tao::event_loop::EventLoopProxy<String>, secs: u64, mut read: impl FnMut() -> Value + Send + 'static) {
+    thread::spawn(move || loop {
+        if proxy.send_event(format!("data:{}", read())).is_err() {
+            break;
+        }
+        thread::sleep(Duration::from_secs(secs));
+    });
+}
+
+/// The logo of every app that has a notification, read once per app.
+fn app_logos(logos: &mut std::collections::HashMap<String, String>) -> windows::core::Result<()> {
+    use windows::{core::Interface, Foundation::Size, Storage::Streams::IRandomAccessStreamReference};
+    let list = UserNotificationListener::Current()?.GetNotificationsAsync(NotificationKinds::Toast)?.get()?;
+    for n in list {
+        let Ok(info) = n.AppInfo().and_then(|a| a.DisplayInfo()) else { continue };
+        let Ok(name) = info.DisplayName().map(|s| s.to_string()) else { continue };
+        if !logos.contains_key(&name) {
+            // the Start menu icon works for nearly every app; the notification's own logo is the fallback
+            let shell = n
+                .AppInfo()
+                .and_then(|a| a.AppUserModelId())
+                .ok()
+                .and_then(|id| icon::pixels(&id.to_string()))
+                .map(|p| format!("raw:{}", STANDARD.encode(p)));
+            let logo = shell.or_else(|| {
+                info.GetLogo(Size { Width: 64.0, Height: 64.0 })
+                    .and_then(|r| r.cast::<IRandomAccessStreamReference>())
+                    .and_then(artwork)
+                    .ok()
+                    .filter(|s| !s.is_empty())
+            });
+            match logo {
+                Some(logo) => {
+                    logos.insert(name, logo);
+                }
+                None => log::line(&format!("no icon found for {name}")),
+            }
+        }
+    }
+    Ok(())
+}
+
 fn main() {
+    log::start();
     let event_loop = EventLoopBuilder::<String>::with_user_event().build();
     let window = WindowBuilder::new()
         .with_title("Notch")
@@ -352,16 +397,23 @@ fn main() {
                 "disks": disks,
                 "battery": if ok && p.BatteryLifePercent <= 100 { json!(p.BatteryLifePercent) } else { Value::Null },
                 "charging": ok && p.ACLineStatus == 1,
-                "notes": notifications().ok(),
-                "radios": radios(None).ok(),
-                "vol": system::volume(),
-                "net": system::network()
+                "vol": system::volume()
             });
             if data.send_event(format!("data:{state}")).is_err() {
                 break;
             }
             thread::sleep(Duration::from_secs(2));
         }
+    });
+
+    // Each source has its own thread: if one gets stuck, the others keep coming.
+    every(event_loop.create_proxy(), 2, || json!({ "notes": notifications().ok() }));
+    every(event_loop.create_proxy(), 3, || json!({ "radios": radios(None).ok() }));
+    every(event_loop.create_proxy(), 5, || json!({ "net": system::network() }));
+    let mut logos = std::collections::HashMap::new();
+    every(event_loop.create_proxy(), 4, move || {
+        let _ = app_logos(&mut logos);
+        json!({ "logos": logos })
     });
 
     // The player has its own quick loop, so slow system checks never delay it.
@@ -434,9 +486,14 @@ fn main() {
         *flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(msg) => {
+                log::message(&msg);
                 if let Some(json) = msg.strip_prefix("data:") {
-                    pin(); // once a second, in case another app moved above
-                    let _ = webview.evaluate_script(&format!("update({json})"));
+                    // ask the page to report back, so a failure is written down
+                    let script = format!("try{{update({json});'ok'}}catch(e){{String(e&&e.stack||e)}}");
+                    let sent = webview.evaluate_script_with_callback(&script, |reply| log::line(&format!("page: {reply}")));
+                    if let Err(e) = sent {
+                        log::line(&format!("could not reach the page: {e}"));
+                    }
                 } else if let Some(json) = msg.strip_prefix("media:") {
                     let _ = webview.evaluate_script(&format!("onMedia({json})"));
                 } else if let Some(size) = msg.strip_prefix("clip:") {
@@ -478,6 +535,7 @@ fn main() {
                 } else if let Some(on) = msg.strip_prefix("drag:") {
                     let _ = webview.evaluate_script(&format!("dragging({})", on == "true"));
                 } else if msg == "tick" {
+                    pin(); // stay on top
                     fullscreen::update(hwnd, scale, &mut revealed);
                 } else if let Some(on) = msg.strip_prefix("awake:") {
                     // must run on a thread that stays alive, so it lives here

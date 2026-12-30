@@ -1,3 +1,8 @@
+Notifications show each app’s own icon
+A stuck reading no longer silences the whole notch
+App logos and colours on notifications
+The player takes the album colour
+Dismiss notifications
 Smoother and lighter
 Real app logos on notifications
 A new memory cleaning animation
