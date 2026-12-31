@@ -3,10 +3,12 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod fullscreen;
 mod extras;
+mod hub;
 mod icon;
 mod log;
 mod place;
 mod shelf;
+mod startup;
 mod tools;
 mod system;
 mod welcome;
@@ -461,6 +463,8 @@ fn main() {
     });
 
     let popups = event_loop.create_proxy();
+    hub::watch_clipboard(event_loop.create_proxy());
+    let mut pins: Vec<(wry::WebView, tao::window::Window)> = Vec::new();
     let mut popup: Option<(wry::WebView, tao::window::Window)> = None;
     let mut settings: Option<(wry::WebView, tao::window::Window)> = None;
 
@@ -504,15 +508,15 @@ fn main() {
                         let px = |n: f64| (n * scale).round() as i32;
                         unsafe { SetWindowRgn(hwnd, CreateRectRgn(px(v[0]), px(v[1]), px(v[2]), px(v[3])), true); }
                     }
-                } else if let Some((kind, cmd)) = msg.split_once(':').filter(|(k, _)| matches!(*k, "theme" | "todo" | "remind" | "script")) {
+                } else if let Some((kind, cmd)) = msg.split_once(':').filter(|(k, _)| matches!(*k, "theme" | "todo" | "remind" | "script" | "tabs" | "note" | "color")) {
                     let dir = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("Notch");
                     let file = dir.join(format!("{kind}.json"));
                     if let Some(saved) = cmd.strip_prefix("save:") {
                         let _ = std::fs::create_dir_all(&dir);
                         let _ = std::fs::write(file, saved);
                         // a theme picked in Settings shows on the notch right away
-                        if kind == "theme" && serde_json::from_str::<Value>(saved).is_ok() {
-                            let _ = webview.evaluate_script(&format!("load_theme({saved})"));
+                        if (kind == "theme" || kind == "tabs") && serde_json::from_str::<Value>(saved).is_ok() {
+                            let _ = webview.evaluate_script(&format!("load_{kind}({saved})"));
                         }
                     } else if let Some(saved) = std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
                         let _ = webview.evaluate_script(&format!("load_{kind}({saved})"));
@@ -556,6 +560,47 @@ fn main() {
                     thread::spawn(move || {
                         let _ = done.send_event(format!("data:{}", json!({ "cleaned": tools::clean_memory() })));
                     });
+                } else if let Some(on) = msg.strip_prefix("startup:") {
+                    startup::set(on == "true");
+                    if let Some((page, _)) = &settings {
+                        let _ = page.evaluate_script(&format!("startupIs({})", startup::enabled()));
+                    }
+                } else if msg == "update:check" {
+                    let done = popups.clone();
+                    thread::spawn(move || {
+                        let found = update::latest();
+                        let newer = found.as_deref().is_some_and(update::newer);
+                        if newer {
+                            let _ = done.send_event(format!("data:{}", json!({ "update": found })));
+                        }
+                        let _ = done.send_event(format!("updstatus:{}", json!({ "latest": found, "newer": newer })));
+                    });
+                } else if let Some(status) = msg.strip_prefix("updstatus:") {
+                    if let Some((page, _)) = &settings {
+                        let _ = page.evaluate_script(&format!("updateIs({status})"));
+                    }
+                } else if let Some(cmd) = msg.strip_prefix("hub:") {
+                    if let Some(text) = cmd.strip_prefix("copy:") {
+                        hub::copy(text);
+                    } else if let Some(text) = cmd.strip_prefix("link:") {
+                        hub::qr(&popups, text, "Scan with your phone");
+                    } else if cmd == "color" {
+                        hub::pick_color(popups.clone());
+                    } else if cmd == "pin" {
+                        match hub::pin(target, BROWSER_ARGS) {
+                            Some(window) => pins.push(window),
+                            None => { let _ = popups.send_event(format!("data:{}", json!({ "pinFail": true }))); }
+                        }
+                    } else if cmd == "browse" {
+                        let done = popups.clone();
+                        thread::spawn(move || {
+                            if let Some(file) = rfd::FileDialog::new().pick_file() {
+                                hub::share(&done, file);
+                            }
+                        });
+                    } else if let Some(path) = cmd.strip_prefix("file:").and_then(|i| i.parse().ok()).and_then(shelf::path) {
+                        hub::share(&popups, path);
+                    }
                 } else if msg == "calrefresh" {
                     let feed = popups.clone();
                     thread::spawn(move || send_calendar(&feed));
@@ -572,8 +617,14 @@ fn main() {
                     let _ = webview.evaluate_script(&format!("set_position('{edge}')"));
                 } else if msg == "settings:open" {
                     match &settings {
-                        Some((_, w)) => w.set_focus(),
+                        Some(_) => {}
                         None => settings = welcome::settings(target, popups.clone(), BROWSER_ARGS),
+                    }
+                    if let Some((_, w)) = &settings {
+                        w.set_minimized(false);
+                        w.set_always_on_top(true);
+                        w.set_focus();
+                        w.set_always_on_top(false);
                     }
                 } else if msg == "link:github" {
                     let _ = std::process::Command::new("explorer").arg("https://github.com/abdo1farid/notch").spawn();
@@ -606,6 +657,7 @@ fn main() {
             // Alt+F4 sends CloseRequested; ignoring it keeps the notch open.
             Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } => {
                 // Alt+F4 may close the notes, never the notch
+                pins.retain(|(_, w)| w.id() != window_id);
                 if popup.as_ref().is_some_and(|(_, w)| w.id() == window_id) {
                     popup = None;
                 }

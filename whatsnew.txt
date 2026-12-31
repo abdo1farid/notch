@@ -1,3 +1,16 @@
+Lyrics inside the Music tab and a matching lyric capsule
+Smoother page changes
+Bigger QR codes that scan properly
+Screenshots are detected so you can pin them
+Tidier color picker
+Clipboard, Color, QR and Note have their own tabs
+QR codes for files work on any network
+Live color picker with saved colors
+Tools: clipboard history, color picker, QR codes, sticky note, screenshot pin
+Lyrics under the notch
+Choose which tabs to show
+Start with Windows
+Check for updates from Settings
 Notifications show each app’s own icon
 A stuck reading no longer silences the whole notch
 App logos and colours on notifications

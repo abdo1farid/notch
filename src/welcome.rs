@@ -83,6 +83,8 @@ pub fn settings(target: &EventLoopWindowTarget<String>, proxy: EventLoopProxy<St
         .map_or_else(|| "{}".to_string(), |v| v.to_string());
     let page = include_str!("settings.html")
         .replace("__VERSION__", VERSION)
+        .replace("__TABS__", &std::fs::read_to_string(seen_file().with_file_name("tabs.json")).ok().filter(|t| serde_json::from_str::<Vec<String>>(t).is_ok()).unwrap_or_else(|| "[]".into()))
+        .replace("__STARTUP__", &crate::startup::enabled().to_string())
         .replace("__NOTES__", &notes())
         .replace("__THEME__", &theme);
     let webview = WebViewBuilder::new(&window)

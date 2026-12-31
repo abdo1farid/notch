@@ -5,12 +5,22 @@ const REPO: &str = "abdo1farid/notch";
 
 /// The version of the latest release, if it is newer than this build.
 pub fn check() -> Option<String> {
+    let latest = latest()?;
+    newer(&latest).then_some(latest)
+}
+
+pub fn newer(latest: &str) -> bool {
+    let parse = |v: &str| v.split('.').map(|n| n.parse().unwrap_or(0)).collect::<Vec<u32>>();
+    parse(latest) > parse(env!("CARGO_PKG_VERSION"))
+}
+
+/// The version of the latest release. None if GitHub can't be reached.
+pub fn latest() -> Option<String> {
     // GitHub redirects this address to .../releases/tag/vX.Y.Z
     let url = format!("https://github.com/{REPO}/releases/latest");
     let reply = ureq::head(&url).timeout(Duration::from_secs(20)).call().ok()?;
     let latest = reply.get_url().split_once("/releases/tag/")?.1.trim_start_matches('v').to_string();
-    let parse = |v: &str| v.split('.').map(|n| n.parse().unwrap_or(0)).collect::<Vec<u32>>();
-    (parse(&latest) > parse(env!("CARGO_PKG_VERSION"))).then_some(latest)
+    Some(latest)
 }
 
 /// Downloads the new notch.exe, swaps it in and starts it.
