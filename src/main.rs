@@ -412,6 +412,7 @@ fn main() {
     every(event_loop.create_proxy(), 2, || json!({ "notes": notifications().ok() }));
     every(event_loop.create_proxy(), 3, || json!({ "radios": radios(None).ok() }));
     every(event_loop.create_proxy(), 5, || json!({ "net": system::network() }));
+    every(event_loop.create_proxy(), 30, || json!({ "bright": system::brightness() }));
     let mut logos = std::collections::HashMap::new();
     every(event_loop.create_proxy(), 4, move || {
         let _ = app_logos(&mut logos);
@@ -463,6 +464,22 @@ fn main() {
     });
 
     let popups = event_loop.create_proxy();
+    // tell the eyes where the mouse is, only when it moves
+    let mouse = event_loop.create_proxy();
+    thread::spawn(move || {
+        let mut last = (0, 0);
+        loop {
+            let mut at = windows::Win32::Foundation::POINT::default();
+            let _ = unsafe { GetCursorPos(&mut at) };
+            if (at.x, at.y) != last {
+                last = (at.x, at.y);
+                if mouse.send_event(format!("cursor:{},{}", at.x, at.y)).is_err() {
+                    break;
+                }
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    });
     hub::watch_clipboard(event_loop.create_proxy());
     let mut pins: Vec<(wry::WebView, tao::window::Window)> = Vec::new();
     let mut popup: Option<(wry::WebView, tao::window::Window)> = None;
@@ -600,6 +617,13 @@ fn main() {
                         });
                     } else if let Some(path) = cmd.strip_prefix("file:").and_then(|i| i.parse().ok()).and_then(shelf::path) {
                         hub::share(&popups, path);
+                    }
+                } else if let Some((x, y)) = msg.strip_prefix("cursor:").and_then(|p| p.split_once(',')) {
+                    let mut r = windows::Win32::Foundation::RECT::default();
+                    if unsafe { GetWindowRect(hwnd, &mut r) }.is_ok() {
+                        let dx = x.parse::<f64>().unwrap_or(0.0) - (r.left + r.right) as f64 / 2.0;
+                        let dy = y.parse::<f64>().unwrap_or(0.0) - r.top as f64 - 28.0 * scale;
+                        let _ = webview.evaluate_script(&format!("look({},{})", dx / scale, dy / scale));
                     }
                 } else if msg == "calrefresh" {
                     let feed = popups.clone();

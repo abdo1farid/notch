@@ -985,3 +985,179 @@ render=()=>{
   }
 };
 </script>
+<style>
+:root{color-scheme:dark}*{scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+.mood{display:none;position:relative;width:46px;height:24px;flex:none}.mood.on{display:block}
+.mood svg{width:46px;height:24px;stroke:none;fill:#fff;overflow:visible}
+.mood .eye{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+.mood.yawn .eye{animation:none;transform:scaleY(.3)}
+.mood .mouth{transform-box:fill-box;transform-origin:center;animation:yawn 5s ease-in-out infinite}@keyframes yawn{0%,55%,100%{transform:scale(.2)}70%,85%{transform:scale(1)}}
+.mood .zz{font:700 8px sans-serif;animation:zz 2.5s ease-out infinite}@keyframes zz{from{opacity:1}to{opacity:0;transform:translate(5px,-8px)}}
+.mood.panic svg{animation:shake .25s linear infinite}@keyframes shake{25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+.mood.panic .drop{fill:#64d2ff;animation:zz 1s ease-in infinite reverse}
+.mood.cool svg{animation:cool .5s cubic-bezier(.3,1.8,.4,1)}@keyframes cool{from{transform:translateY(-12px)}}
+</style>
+<script>
+// a tiny face that reacts to the time, the brightness and the battery
+const eye=(x,rx=4,ry=6)=>`<ellipse class="eye" cx="${x}" cy="11" rx="${rx}" ry="${ry}"/>`;
+const faces={
+  calm:eye(15)+eye(31),
+  yawn:eye(14)+eye(32)+'<ellipse class="mouth" cx="23" cy="18" rx="4" ry="5"/><text class="zz" x="39" y="8">z</text>',
+  panic:eye(14,6,7)+eye(32,6,7)+'<g fill="#111"><circle cx="14" cy="12" r="2"/><circle cx="32" cy="12" r="2"/></g><path class="drop" d="M42 3c3 4 3 6 0 6s-3-2 0-6z"/>',
+  cool:'<path fill="#0b0b0f" stroke="#fff" stroke-width="1.2" d="M4 6h17v4c0 9-14 10-16 1zM25 6h17l-1 5c-2 9-16 8-16-1zM21 8q2-2 4 0"/><path stroke="#fff" stroke-width="1.5" d="M8 9l5 0M29 9l5 0"/>'
+};
+function mood(){
+  const h=new Date().getHours();
+  return d.battery!=null&&d.battery<15&&!d.charging?'panic':d.bright>=100?'cool':h>=23||h<5?'yawn':'calm';
+}
+$('#info').insertAdjacentHTML('beforebegin','<span class="mood"></span>');
+const moodRender=render;
+render=()=>{moodRender();
+  const on=hiddenTabs.includes('+Mood'), kind=mood();
+  document.querySelectorAll('.mood').forEach(el=>{el.classList.toggle('on',on);
+    if(el.dataset.kind!==kind){el.dataset.kind=kind;el.className='mood '+kind+(on?' on':'');el.innerHTML=`<svg viewBox="0 0 46 24">${faces[kind]}</svg>`}});
+  const side=$('#vp');if(side&&on&&!side.querySelector('.mood'))side.insertAdjacentHTML('afterbegin','<span class="mood"></span>');
+};
+</script>
+<style>
+.mood svg{fill:var(--eye,#fff)}.mood .look{transition:transform .15s ease-out}
+#n.eyes:not(.open){width:120px}#n.eyes:not(.open) :is(#clock,#info,#bat){display:none!important}#n.eyes:not(.open) #pill{justify-content:center}#n.open #pill .mood{display:none}
+@keyframes careIn{from{opacity:0;transform:translateY(8px)}}
+</style>
+<script>
+// eyes: two bars that follow the cursor. Their switch and color live in Settings.
+const option=(prefix,fallback)=>hiddenTabs.find(x=>x.startsWith(prefix))?.slice(prefix.length)??fallback;
+const eyesOn=()=>hiddenTabs.includes('+Mood')&&!['left','right'].includes(document.body.dataset.at);
+const bar=x=>`<rect class="eye" x="${x}" y="3.5" width="7" height="17" rx="3"/>`;
+faces.calm=`<g class="look">${bar(13.5)}${bar(25.5)}</g>`;
+mood=()=>'calm';
+function look(dx,dy){const far=Math.hypot(dx,dy)||1, k=Math.min(1,far/220);
+  document.querySelectorAll('.mood.on .look').forEach(g=>g.style.transform=`translate(${dx/far*k*8}px,${dy/far*k*4}px)`)}
+const eyeRender=render;
+render=()=>{eyeRender();n.classList.toggle('eyes',eyesOn()&&!toast);n.style.setProperty('--eye',option('+eye:','#ffffff'))};
+</script>
+<style>
+.care{display:none;align-items:center;gap:9px;font-weight:600;animation:careIn .4s ease-out}.care svg{color:#64d2ff}
+@keyframes careIn{from{opacity:0;transform:translateY(8px)}}
+#n.nudge:not(.open){width:350px!important}
+#n.spin:not(.open) .mood .look{animation:whirl 1.1s linear 2}
+/* the eyes trace an infinity sign while staying upright */
+@keyframes whirl{0%,50%,100%{transform:translate(0,0)}6.25%{transform:translate(3.8px,2.8px)}12.5%{transform:translate(7.1px,4px)}18.75%{transform:translate(9.2px,2.8px)}25%{transform:translate(10px,0)}31.25%{transform:translate(9.2px,-2.8px)}37.5%{transform:translate(7.1px,-4px)}43.75%{transform:translate(3.8px,-2.8px)}56.25%{transform:translate(-3.8px,2.8px)}62.5%{transform:translate(-7.1px,4px)}68.75%{transform:translate(-9.2px,2.8px)}75%{transform:translate(-10px,0)}81.25%{transform:translate(-9.2px,-2.8px)}87.5%{transform:translate(-7.1px,-4px)}93.75%{transform:translate(-3.8px,-2.8px)}}
+#n.alert:not(.open){animation:hop .55s ease-in-out 4}
+/* the centring shift stays first, so the notch grows evenly from its middle */
+@keyframes hop{35%{transform:translateX(-50%) translateY(12px) scale(1.14);outline:3px solid #64d2ff;outline-offset:5px}70%{transform:translateX(-50%) scale(.97);outline:3px solid #64d2ff00;outline-offset:14px}}
+.care .face{width:46px;height:24px;fill:var(--eye,#fff);stroke:none;overflow:visible}
+.face .pair,.face rect{transform-box:fill-box;transform-origin:center}
+.face.water .pair{animation:sip 1.6s ease-in-out infinite}@keyframes sip{40%,70%{transform:translateY(4px) scaleY(.55)}}
+.face.blink rect{animation:slow 1.4s ease-in-out infinite}@keyframes slow{45%,60%{transform:scaleY(.08)}}
+.face.stretch .pair{animation:reach 1.8s ease-in-out infinite}@keyframes reach{35%{transform:translateY(-5px) scaleY(1.35)}70%{transform:translateY(3px) scaleY(.7)}}
+.face.posture .pair{animation:up 2s cubic-bezier(.3,1.6,.4,1) infinite}@keyframes up{0%,15%{transform:translateY(6px) scaleY(.45)}45%,90%{transform:translateY(-2px) scaleY(1.1)}}
+.face.breathe .pair{animation:air 4s ease-in-out infinite}@keyframes air{50%{transform:scale(1.35)}}
+.face.walk .pair{animation:go 1.2s ease-in-out infinite}@keyframes go{25%{transform:translate(-7px,-2px)}75%{transform:translate(7px,-2px)}}
+.face.neck .pair{animation:roll 2.4s linear infinite}@keyframes roll{0%{transform:translate(0,-4px)}25%{transform:translate(7px,0)}50%{transform:translate(0,4px)}75%{transform:translate(-7px,0)}100%{transform:translate(0,-4px)}}
+#n.nudge:not(.open) #pill{justify-content:center}
+#n.nudge:not(.open) #pill>:not(.care){display:none!important}
+#n.nudge:not(.open) .care{display:flex}
+#care{width:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#care b{width:100%;text-align:center}#care select{border:0;border-radius:14px;padding:6px 10px;font:inherit}
+</style>
+<script>
+// a short nudge inside the capsule: it takes no focus and leaves by itself
+const CARE={water:['Time for a sip of water','M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z'],
+  blink:['Blink and look far away','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 .01 0'],
+  stretch:['Stand up and stretch','M12 3a2 2 0 1 0 .01 0M4 9l8 2 8-2M12 11v4l-4 6M12 15l4 6'],
+  posture:['Sit up straight','M14 3a2 2 0 1 0 .01 0M12 8v8h6v5M12 8l4 4M7 4v17'],
+  breathe:['Breathe in, and out slowly','M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7'],
+  walk:['Take a short walk','M13 3a2 2 0 1 0 .01 0M12 8l-3 5 4 2 1 6M9 13l-2 8M12 8l3 3h3'],
+  neck:['Roll your neck gently','M20 12a8 8 0 1 1-3-6M17 2v4h4']};
+$('#pill').insertAdjacentHTML('beforeend','<span class="care"></span>');
+let due=Date.now()+20*6e4, turn=0, gone, lead;
+function nudge(){
+  const kinds=Object.keys(CARE).filter(k=>!hiddenTabs.includes('-'+k));
+  if(!kinds.length)return;
+  const [text,path]=CARE[kinds[turn++%kinds.length]];
+  document.querySelector('.care').innerHTML=`<svg viewBox="0 0 24 24"><path d="${path}"/></svg><span>${text}</span>`;
+  clearTimeout(gone);clearTimeout(lead);n.classList.remove('nudge','spin','alert');void n.offsetWidth;
+  // first catch the eye (spinning eyes, or a hop and glow without them), then show the words
+  const intro=eyesOn()?'spin':'alert';n.classList.add(intro);
+  lead=setTimeout(()=>{n.classList.remove(intro);n.classList.add('nudge');gone=setTimeout(()=>n.classList.remove('nudge'),8000)},2200);
+}
+setInterval(()=>{
+  const minutes=+option('+care:',20);
+  if(!minutes){due=0;return}
+  if(!due||due-Date.now()>minutes*6e4)due=Date.now()+minutes*6e4;
+  if(Date.now()<due)return;
+  due=Date.now()+minutes*6e4;
+  if(['left','right'].includes(document.body.dataset.at)){const k=Object.keys(CARE).filter(k=>!hiddenTabs.includes('-'+k));if(k.length)notify({app:'Health',text:CARE[k[turn++%k.length]][0]})}
+  else nudge();
+},1000);
+</script>
+<style>
+.hi{display:block;font-size:16px;font-weight:600;margin-top:2px}.bigtime{font-size:56px;font-weight:200;line-height:1.1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.meta2{display:flex;justify-content:center;align-items:center;gap:10px;opacity:.75;font-size:12px}.meta2 span{display:flex;align-items:center;gap:6px}
+.quick{display:flex;justify-content:center;gap:8px;margin-top:16px}.quick button{flex-direction:column;gap:4px;width:92px;height:54px;border-radius:18px;background:#ffffff14;box-shadow:inset 0 1px 0 #ffffff35;font-size:11px;animation:careIn .35s backwards}
+.quick button:nth-child(2){animation-delay:.05s}.quick button:nth-child(3){animation-delay:.1s}.quick button:nth-child(4){animation-delay:.15s}
+#n.open.home #pill>*{visibility:hidden}
+</style>
+<script>
+// Home: time, power, day, a greeting and four shortcuts that change each time you open it
+P.Home='M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6';
+const QUICK=[['data-min="5"','Timer','5 min focus'],['data-tab="Note"','Note','Quick note'],['data-tab="Clipboard"','Clipboard','Clipboard'],['data-tab="Color"','Color','Pick color'],['data-tab="Music"','Music','Music'],['data-tab="Todo"','Todo','My tasks'],['data-tab="Remind"','Remind','Remind me'],['data-tab="Calendar"','Calendar','Calendar'],['data-cmd="shot"','shot','Screenshot'],['data-cmd="lock"','lock','Lock PC'],['data-tab="QR"','QR','QR code']];
+let picks=[], hello='';
+function fresh(){
+  const h=new Date().getHours(), part=h<5?'Still up?':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  const lines=[part,'Hope you’re doing good','What are we making today?','Nice to see you again','Ready when you are','One thing at a time','You’ve got this'];
+  let next;do next=lines[Math.floor(Math.random()*lines.length)];while(next===hello);hello=next;
+  // never repeat any of the four shortcuts from last time
+  picks=QUICK.filter(q=>!picks.includes(q)).sort(()=>Math.random()-.5).slice(0,4);
+}
+tabs.Home=()=>`<span class="hi">${hello}</span><div class="bigtime">${time()}</div><div class="meta2"><span>${new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})}</span>·<span>${d.charging?'Charging':'On battery'} ${battery()}</span></div><div class="quick">${picks.map(([a,ic,label])=>`<button ${a}>${icon(ic)}${label}</button>`).join('')}</div>`;
+names.unshift('Home');
+$('#lens').insertAdjacentHTML('afterend',`<button data-tab="Home" title="Home" aria-label="Home">${icon('Home')}<span>Home</span></button>`);
+n.addEventListener('mouseenter',()=>{fresh();render()});
+// pressing the Home tab counts as opening it too
+document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-tab=Home]'))fresh()},true);
+const homeRender=render;
+render=()=>{homeRender();n.classList.toggle('home',tab==='Home'&&!ask)};
+fresh();tab='Home';render();
+</script>
+<style>
+/* the tabs sit on a wheel: the chosen one on top, the others curving away */
+nav{display:block!important;position:relative;height:60px;padding:0!important;margin-top:0!important;background:none!important;box-shadow:none!important}
+nav #lens{display:none}
+nav button[data-tab]{position:absolute!important;left:50%;top:0;width:38px;height:38px!important;margin-left:-19px;border-radius:50%;background:#08090ccc;box-shadow:inset 0 1px 0 #ffffff40;transition:transform .45s cubic-bezier(.3,1.3,.4,1),opacity .3s,width .3s,height .3s,margin .3s!important}
+nav button[data-tab].on{width:58px;height:58px!important;margin-left:-29px;opacity:1;background:linear-gradient(160deg,#ffffff38,#0b0c12 55%);box-shadow:inset 0 0 0 1.5px #ffffffa0,0 4px 12px #0009}
+nav button[data-step]{position:absolute;top:8px;width:32px;height:32px;border-radius:50%;background:#ffffff18;z-index:3}
+nav button[data-step="-1"]{left:0}nav button[data-step="1"]{right:0}
+main,#todo,#remind,#script,#tools,#theme{margin-top:6px!important}
+#n.open{height:320px}
+</style>
+<script>
+const nav=$('nav');
+nav.insertAdjacentHTML('beforeend',`<button data-step="-1" aria-label="Back">${icon('left')}</button><button data-step="1" aria-label="Forward">${icon('right')}</button>`);
+const shownTabs=()=>names.filter(x=>!hiddenTabs.includes(x));
+function spin(){
+  const list=shownTabs(), at=list.indexOf(tab), count=list.length;
+  nav.querySelectorAll('button[data-tab]').forEach(b=>{
+    let k=list.indexOf(b.dataset.tab)-at;
+    if(k>count/2)k-=count;if(k<-count/2)k+=count; // the shortest way round
+    const angle=Math.max(-1.6,Math.min(1.6,k*.25)), far=Math.abs(k);
+    b.style.transform=`translate(${Math.sin(angle)*215+Math.sign(k)*10}px,${(1-Math.cos(angle))*40+(k?4:0)}px) scale(${k?1-far*.07:1})`;
+    b.style.opacity=far>3?0:1-far*.18;b.style.pointerEvents=far>3?'none':'auto';
+  });
+}
+function step(by){const list=shownTabs();tab=list[(list.indexOf(tab)+by+list.length)%list.length];if(tab==='Home')fresh();render()}
+nav.addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b)step(+b.dataset.step)});
+let turned=0;
+nav.addEventListener('wheel',e=>{e.preventDefault();if(Date.now()-turned>160){turned=Date.now();step(Math.sign(e.deltaY||e.deltaX))}},{passive:false});
+const wheelRender=render;
+render=()=>{wheelRender();spin()};
+render();
+</script>
+<script>
+// room for the wider capsule while a health message shows
+const careRect=rect;
+rect=key=>{const [w,h]=key.split(',').map(Number);return careRect(['nudge','spin','alert'].some(c=>n.classList.contains(c))&&!n.classList.contains('open')?Math.max(w,440)+','+Math.max(h,100):key)};
+let wide=false;
+new MutationObserver(()=>{const now=['nudge','spin','alert'].some(c=>n.classList.contains(c));if(now!==wide){wide=now;last='';size()}}).observe(n,{attributes:true,attributeFilter:['class']});
+</script>

@@ -1,3 +1,9 @@
+A new Home screen with greetings and shortcuts
+The tabs are now a wheel
+Eyes that follow your cursor
+Health reminders
+Mood reactions: turn them on in Settings
+Switches and slim scrollbars everywhere
 Lyrics inside the Music tab and a matching lyric capsule
 Smoother page changes
 Bigger QR codes that scan properly
