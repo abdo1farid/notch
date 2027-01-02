@@ -369,7 +369,7 @@ function size(){
   n.classList.toggle('live',live);
   const tall=open&&tab==='Controls'&&!ask;
   n.classList.toggle('tall',tall);n.classList.toggle('dimless',d.bright==null);
-  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?(window.lyr?374:window.short?252:tall?(d.bright==null?378:414):338):pop?134:58, key=sideKey(open,pop,w,h);
+  const pop=!open&&!!toast, w=open?590:live||pop?420:260, h=open?(window.lyr?374:tall?(d.bright==null?378:414):338):pop?134:58, key=sideKey(open,pop,w,h);
   if(key===last)return;
   const grow=!last||w>=+last.split(',')[0];
   last=key; clearTimeout(shrink);
@@ -1034,7 +1034,7 @@ mood=()=>'calm';
 function look(dx,dy){const far=Math.hypot(dx,dy)||1, k=Math.min(1,far/220);
   document.querySelectorAll('.mood.on .look').forEach(g=>g.style.transform=`translate(${dx/far*k*8}px,${dy/far*k*4}px)`)}
 const eyeRender=render;
-render=()=>{eyeRender();n.classList.toggle('eyes',eyesOn()&&!toast);n.style.setProperty('--eye',option('+eye:','#ffffff'))};
+render=()=>{eyeRender();n.classList.toggle('eyes',eyesOn());n.style.setProperty('--eye',option('+eye:','#ffffff'))};
 </script>
 <style>
 .care{display:none;align-items:center;gap:9px;font-weight:600;animation:careIn .4s ease-out}.care svg{color:#64d2ff}
@@ -1160,4 +1160,84 @@ const careRect=rect;
 rect=key=>{const [w,h]=key.split(',').map(Number);return careRect(['nudge','spin','alert'].some(c=>n.classList.contains(c))&&!n.classList.contains('open')?Math.max(w,440)+','+Math.max(h,100):key)};
 let wide=false;
 new MutationObserver(()=>{const now=['nudge','spin','alert'].some(c=>n.classList.contains(c));if(now!==wide){wide=now;last='';size()}}).observe(n,{attributes:true,attributeFilter:['class']});
+</script>
+<style>
+*{scrollbar-width:none!important}::-webkit-scrollbar{display:none}
+#n.open.short{height:320px!important}.short main,.short #remind{height:200px!important}
+#remind .chip{white-space:nowrap;padding:6px 11px}#remind .row{flex-wrap:nowrap;gap:6px}
+.cv{padding:0 16px}.cv .now{margin-left:4px}
+.cards{gap:8px;overflow:hidden!important}.card{min-width:0!important;padding:7px 4px!important;border-radius:18px}.card b{font-size:12px;white-space:nowrap}.card .dim{font-size:10px!important;white-space:nowrap}
+.ring{width:56px!important;height:56px!important;margin-bottom:4px!important;font-size:13px!important}.ring:after{inset:6px}
+.cards~.row{margin:6px 0 0!important}.cards~.row .chip{padding:4px 12px;font-size:12px}
+#vp .mood{display:none!important}
+#calc,#search{height:200px;margin-top:6px;display:none;overflow:auto;text-align:center}
+#calc .field,#search .field{width:100%;user-select:text}
+#answer{display:block;width:100%;margin-top:18px;font-size:34px;font-weight:300;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hit{display:flex;width:100%;justify-content:flex-start;gap:10px;padding:7px 12px;border-radius:12px;background:#ffffff12;margin-top:5px;white-space:nowrap}
+.hit span{overflow:hidden;text-overflow:ellipsis}.hit small{margin-left:auto;opacity:.5;max-width:180px;overflow:hidden;text-overflow:ellipsis;direction:rtl}
+</style>
+<script>
+P.Calc='M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01';
+P.Search='M11 4a7 7 0 1 0 .01 0M16 16l5 5';
+for(const t of ['Calc','Search']){tabs[t]=()=>'';names.push(t);$('nav').insertAdjacentHTML('beforeend',`<button data-tab="${t}" title="${t}" aria-label="${t}">${icon(t)}<span>${t}</span></button>`)}
+$('#full').insertAdjacentHTML('beforeend','<div id="calc"><input class="field" id="sum" placeholder="12*(3+4) · 10 km to mi · 20 usd to mad · 3pm tokyo"><button id="answer"></button><div class="dim" id="hint">Maths, units, currency and time zones. Click the answer to copy it.</div></div><div id="search"><input class="field" id="seek2" placeholder="Search apps and files"><div id="hits"></div></div>');
+// each unit as [kind, size in the base unit]
+const UNITS={mm:['l',.001],cm:['l',.01],m:['l',1],km:['l',1000],in:['l',.0254],ft:['l',.3048],yd:['l',.9144],mi:['l',1609.344],
+  mg:['w',.000001],g:['w',.001],kg:['w',1],oz:['w',.0283495],lb:['w',.453592],ml:['v',.001],l:['v',1],cup:['v',.236588],gal:['v',3.78541],
+  kb:['d',1/1024],mb:['d',1],gb:['d',1024],tb:['d',1048576],kmh:['s',1],mph:['s',1.609344],min:['t',1/60],h:['t',1],day:['t',24]};
+const ZONES={casablanca:'Africa/Casablanca',rabat:'Africa/Casablanca',fes:'Africa/Casablanca',london:'Europe/London',paris:'Europe/Paris',madrid:'Europe/Madrid',berlin:'Europe/Berlin',cairo:'Africa/Cairo',dubai:'Asia/Dubai',riyadh:'Asia/Riyadh',istanbul:'Europe/Istanbul',delhi:'Asia/Kolkata',tokyo:'Asia/Tokyo',beijing:'Asia/Shanghai',sydney:'Australia/Sydney',moscow:'Europe/Moscow',newyork:'America/New_York',chicago:'America/Chicago',losangeles:'America/Los_Angeles',toronto:'America/Toronto',utc:'UTC'};
+Object.assign(ZONES,{france:'Europe/Paris',morocco:'Africa/Casablanca',uk:'Europe/London',england:'Europe/London',spain:'Europe/Madrid',germany:'Europe/Berlin',italy:'Europe/Rome',egypt:'Africa/Cairo',algeria:'Africa/Algiers',tunisia:'Africa/Tunis',uae:'Asia/Dubai',qatar:'Asia/Qatar',saudi:'Asia/Riyadh',turkey:'Europe/Istanbul',india:'Asia/Kolkata',japan:'Asia/Tokyo',china:'Asia/Shanghai',korea:'Asia/Seoul',australia:'Australia/Sydney',russia:'Europe/Moscow',usa:'America/New_York',canada:'America/Toronto',brazil:'America/Sao_Paulo',mexico:'America/Mexico_City'});
+const nice=v=>(Math.round(v*1e6)/1e6).toLocaleString('en-US',{maximumFractionDigits:6});
+let askedRates=0;
+const offset=(zone,at)=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(at).map(x=>[x.type,+x.value]));return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)-Math.floor(at/6e4)*6e4};
+function solve(text){
+  const q=text.trim().toLowerCase().replace(/new york/g,'newyork').replace(/los angeles/g,'losangeles');
+  if(!q)return '';
+  let m=q.match(/^([\d.,]+)\s*°?\s*([cf])\s+(?:to|in)\s+°?([cf])$/);
+  if(m){const v=parseFloat(m[1]);return m[2]===m[3]?nice(v)+' °'+m[3].toUpperCase():nice(m[2]==='c'?v*9/5+32:(v-32)*5/9)+' °'+m[3].toUpperCase()}
+  m=q.match(/^([\d.,]+)\s*([a-z]+)\s+(?:to|in)\s+([a-z]+)$/);
+  if(m){const v=parseFloat(m[1].replace(/,/g,'')), a=UNITS[m[2]], b=UNITS[m[3]];
+    if(a&&b&&a[0]===b[0])return nice(v*a[1]/b[1])+' '+m[3];
+    if(m[2].length===3&&m[3].length===3){
+      const rates=d.rates;
+      if(!rates){if(Date.now()-askedRates>8000){askedRates=Date.now();send('rates')}return d.ratesError?'No connection to the exchange rates':'Getting rates…'}
+      const x=rates[m[2].toUpperCase()], y=rates[m[3].toUpperCase()];
+      return x&&y?nice(Math.round(v/x*y*100)/100)+' '+m[3].toUpperCase():'Unknown currency'}}
+  // "3pm tokyo" means: what time is that for me? "time in tokyo" shows the time there now
+  m=q.match(/^(?:time (?:in )?)?([a-z]+)$/);
+  if(m&&ZONES[m[1]])return new Date().toLocaleTimeString([],{timeZone:ZONES[m[1]],hour:'2-digit',minute:'2-digit'})+' in '+m[1];
+  m=q.match(/^(\d{1,2})(?::(\d\d))?\s*(am|pm)?\s+(?:in )?([a-z]+)$/);
+  if(m&&ZONES[m[4]]){let h=+m[1];if(m[3])h=h%12+(m[3]==='pm'?12:0);
+    const now=new Date(), guess=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate(),h,+m[2]||0);
+    return new Date(guess-offset(ZONES[m[4]],guess)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' your time'}
+  const sum=q.replace(/,/g,'').replace(/×|x/g,'*').replace(/÷/g,'/').replace(/\^/g,'**').replace(/([\d.]+)%/g,'($1/100)');
+  if(/^[\d\s.+\-*/()]+$/.test(sum)){try{const v=Function('return ('+sum+')')();return Number.isFinite(v)?nice(v):''}catch(e){return ''}}
+  return '';
+}
+function calculate(){$('#answer').textContent=solve($('#sum').value)}
+$('#sum').oninput=calculate;
+$('#answer').onclick=e=>{const t=$('#answer').textContent;if(t&&t!=='Copied'){send('hub:copy:'+t);$('#answer').textContent='Copied';setTimeout(calculate,900)}};
+let asking, drawnHits='';
+$('#seek2').oninput=()=>{clearTimeout(asking);asking=setTimeout(()=>{const q=$('#seek2').value.trim();if(q)send('find:q:'+q);else{delete d.found;render()}},250)};
+$('#seek2').onkeydown=e=>{if(e.key==='Enter'&&d.found?.items.length)send('find:open:0')};
+$('#hits').onclick=e=>{const b=e.target.closest('.hit');if(b)send('find:open:'+b.dataset.i)};
+for(const id of ['sum','seek2']){const el=$('#'+id);el.onpointerdown=()=>{send('focus:true');setTimeout(()=>el.focus(),50)};el.onblur=()=>send('focus:false')}
+let searchTab='';
+const findRender=render;
+render=()=>{findRender();
+  for(const [t,id,input] of [['Calc','#calc','#sum'],['Search','#search','#seek2']]){
+    const on=tab===t&&!ask;$(id).style.display=on?'block':'none';
+    if(on){$('main').style.display='none';if(searchTab!==t){send('focus:true');setTimeout(()=>$(input).focus(),80)}}}
+  searchTab=tab;
+  const f=d.found, q=$('#seek2').value.trim();
+  const html=!q?'<div class="row dim">Type a name. Press Enter to open the first result.</div>'
+    :!f||f.q!==q?'<div class="row dim">Searching…</div>'
+    :f.items.map((x,i)=>`<button class="hit" data-i="${i}">${icon(x.app?'display':'folder')}<span>${esc(x.name)}</span><small>${esc(x.where)}</small></button>`).join('')||'<div class="row dim">Nothing found</div>';
+  if(html!==drawnHits)$('#hits').innerHTML=drawnHits=html;
+};
+</script>
+<style>.cv .now{margin-left:-2px!important}</style>
+<script>
+const rateUpdate=update;
+update=state=>{rateUpdate(state);if(state.rates||state.ratesError){calculate();render()}};
 </script>

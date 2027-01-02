@@ -1,3 +1,8 @@
+YouTube mini player (turn it on in Settings)
+Currency conversion fixed, and country names for time zones
+Calculator and converter
+Search your apps and files
+Tidier System, Calendar and Reminder pages
 A new Home screen with greetings and shortcuts
 The tabs are now a wheel
 Eyes that follow your cursor

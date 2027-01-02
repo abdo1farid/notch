@@ -3,6 +3,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod fullscreen;
 mod extras;
+mod find;
 mod hub;
 mod icon;
 mod log;
@@ -12,6 +13,7 @@ mod startup;
 mod tools;
 mod system;
 mod welcome;
+mod youtube;
 mod update;
 
 use serde_json::{json, Value};
@@ -238,7 +240,7 @@ fn typing(hwnd: HWND, on: bool) {
     }
 }
 
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --in-process-gpu --renderer-process-limit=1 --disable-extensions --disable-background-networking --js-flags=--max-old-space-size=64";
+const BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --in-process-gpu --renderer-process-limit=1 --disable-extensions --disable-background-networking --js-flags=--max-old-space-size=64";
 
 fn send_calendar(proxy: &tao::event_loop::EventLoopProxy<String>) {
     let state = match extras::calendar() {
@@ -464,6 +466,8 @@ fn main() {
     });
 
     let popups = event_loop.create_proxy();
+    youtube::watch(event_loop.create_proxy());
+    let mut video: Option<(wry::WebView, tao::window::Window)> = None;
     // tell the eyes where the mouse is, only when it moves
     let mouse = event_loop.create_proxy();
     thread::spawn(move || {
@@ -625,6 +629,36 @@ fn main() {
                         let dy = y.parse::<f64>().unwrap_or(0.0) - r.top as f64 - 28.0 * scale;
                         let _ = webview.evaluate_script(&format!("look({},{})", dx / scale, dy / scale));
                     }
+                } else if let Some(query) = msg.strip_prefix("find:q:") {
+                    find::search(popups.clone(), query.to_string());
+                } else if let Some(i) = msg.strip_prefix("find:open:") {
+                    if let Ok(i) = i.parse() {
+                        find::open(i);
+                    }
+                } else if let Some(spec) = msg.strip_prefix("yt:open:") {
+                    video = youtube::open(target, popups.clone(), BROWSER_ARGS, spec);
+                } else if msg == "yt:close" {
+                    video = None;
+                } else if msg == "yt:x" {
+                    video = None;
+                    youtube::closed();
+                } else if msg == "rates" {
+                    // fetched here because the page itself can't always reach the service
+                    let done = popups.clone();
+                    thread::spawn(move || {
+                        let rates = ureq::get("https://open.er-api.com/v6/latest/USD")
+                            .timeout(Duration::from_secs(15))
+                            .call()
+                            .ok()
+                            .and_then(|r| r.into_string().ok())
+                            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                            .map(|j| j["rates"].clone());
+                        let state = match rates {
+                            Some(r) if r.is_object() => json!({ "rates": r, "ratesError": false }),
+                            _ => json!({ "ratesError": true }),
+                        };
+                        let _ = done.send_event(format!("data:{state}"));
+                    });
                 } else if msg == "calrefresh" {
                     let feed = popups.clone();
                     thread::spawn(move || send_calendar(&feed));
